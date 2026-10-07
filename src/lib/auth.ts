@@ -1,8 +1,11 @@
 import { cache } from "react";
+import { connection } from "next/server";
 import { createClient } from "@/lib/supabase/server";
 import { prisma } from "@/lib/prisma";
 
 export const getCurrentUser = cache(async () => {
+  await connection();
+
   const supabase = await createClient();
   const { data } = await supabase.auth.getClaims();
   const userId = data?.claims?.sub;
@@ -16,4 +19,3 @@ export const getCurrentUser = cache(async () => {
   if (!user || !user.isActive) return null;
   return user;
 });
-
