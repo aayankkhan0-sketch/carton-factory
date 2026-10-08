@@ -5,7 +5,10 @@ import { z } from "zod";
 import { prisma } from "@/lib/prisma";
 import { getCurrentUser } from "@/lib/auth";
 import { can } from "@/lib/permissions";
-import { formatPKR } from "@/lib/money";
+import { StatusBadge } from "@/components/status-badge";
+import { STATUS_LABELS, formatOrderNumber } from "@/lib/orders";
+import { formatDate } from "@/lib/dates";
+import { formatCents, lineTotalCents } from "@/lib/money";
 import { archiveCustomer, restoreCustomer } from "../actions";
 import { ArchiveButton } from "../archive-button";
 
@@ -20,6 +23,26 @@ async function Profile({ params }: { params: Promise<{ id: string }> }) {
     where: { id, factoryId: user.factoryId },
   });
   if (!customer) notFound();
+
+  const orders = await prisma.order.findMany({
+    where: { customerId: customer.id, factoryId: user.factoryId },
+    orderBy: { orderNumber: "desc" },
+    select: {
+      id: true,
+      orderNumber: true,
+      status: true,
+      orderDate: true,
+      deliveryDate: true,
+      items: { select: { quantity: true, rate: true } },
+    },
+  });
+
+  const countedOrders = orders.filter((o) => o.status !== "CANCELLED");
+  const totalSalesCents = countedOrders.reduce(
+    (sum, o) => sum + o.items.reduce((s, i) => s + lineTotalCents(i.quantity, i.rate), 0),
+    0
+  );
+  const shownOrders = orders.slice(0, 50);
 
   const canEdit = can(user.role, "customers.edit");
   const canArchive = can(user.role, "customers.archive");
@@ -46,9 +69,7 @@ async function Profile({ params }: { params: Promise<{ id: string }> }) {
             </span>
           )}
         </div>
-        {customer.companyName && (
-          <p className="text-gray-600">{customer.companyName}</p>
-        )}
+        {customer.companyName && <p className="text-gray-600">{customer.companyName}</p>}
       </div>
 
       {(canEdit || canArchive) && (
@@ -118,15 +139,58 @@ async function Profile({ params }: { params: Promise<{ id: string }> }) {
       </section>
 
       <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
-        {stat("Total Orders", "0")}
-        {canSeeMoney && stat("Total Sales", formatPKR(0))}
-        {canSeeMoney && stat("Total Paid", formatPKR(0))}
-        {canSeeMoney && stat("Outstanding", formatPKR(0))}
+        {stat("Total Orders", String(countedOrders.length))}
+        {canSeeMoney && stat("Total Sales", formatCents(totalSalesCents))}
+        {canSeeMoney && stat("Total Paid", "—")}
+        {canSeeMoney && stat("Outstanding", "—")}
       </div>
+      {canSeeMoney && (
+        <p className="-mt-3 text-sm text-gray-500">
+          Total Orders and Total Sales do not include cancelled orders. Paid and Outstanding will
+          appear once the Payments module is built.
+        </p>
+      )}
 
       <section className="rounded-xl border bg-white p-4">
-        <h2 className="mb-2 text-lg font-bold">Order History</h2>
-        <p className="text-gray-500">No orders yet.</p>
+        <div className="mb-3 flex items-center justify-between gap-3">
+          <h2 className="text-lg font-bold">Order History</h2>
+          {!customer.archivedAt && can(user.role, "orders.create") && (
+            <Link href="/orders/new" className="text-sm text-blue-700 underline">
+              New order
+            </Link>
+          )}
+        </div>
+        {shownOrders.length === 0 ? (
+          <p className="text-gray-500">No orders yet.</p>
+        ) : (
+          <div className="space-y-3">
+            {shownOrders.map((o) => {
+              const total = o.items.reduce((s, i) => s + lineTotalCents(i.quantity, i.rate), 0);
+              const boxes = o.items.reduce((s, i) => s + i.quantity, 0);
+              return (
+                <Link
+                  key={o.id}
+                  href={`/orders/${o.id}`}
+                  className="flex items-start justify-between gap-3 border-b pb-3 last:border-0 last:pb-0"
+                >
+                  <div>
+                    <p className="font-semibold text-blue-700">{formatOrderNumber(o.orderNumber)}</p>
+                    <p className="text-sm text-gray-600">
+                      {boxes.toLocaleString("en-US")} boxes · Delivery {formatDate(o.deliveryDate)}
+                    </p>
+                    {canSeeMoney && (
+                      <p className="text-sm font-medium text-gray-900">{formatCents(total)}</p>
+                    )}
+                  </div>
+                  <StatusBadge status={STATUS_LABELS[o.status]} />
+                </Link>
+              );
+            })}
+            {orders.length > shownOrders.length && (
+              <p className="text-sm text-gray-500">Showing the latest 50 orders.</p>
+            )}
+          </div>
+        )}
       </section>
 
       {canSeeMoney && (

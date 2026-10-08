@@ -5,6 +5,15 @@ export type Permission =
   | "customers.create"
   | "customers.edit"
   | "customers.archive"
+  | "orders.view"
+  | "orders.create"
+  | "orders.edit"
+  | "orders.cancel"
+  | "orders.changeStatus"
+  | "orders.setAnyStage"
+  | "orders.viewRates"
+  | "orders.deliver"
+  | "orders.voidDelivery"
   | "finance.view";
 
 const rolePermissions: Record<RoleName, Permission[]> = {
@@ -13,11 +22,29 @@ const rolePermissions: Record<RoleName, Permission[]> = {
     "customers.create",
     "customers.edit",
     "customers.archive",
+    "orders.view",
+    "orders.create",
+    "orders.edit",
+    "orders.cancel",
+    "orders.changeStatus",
+    "orders.setAnyStage",
+    "orders.viewRates",
+    "orders.deliver",
+    "orders.voidDelivery",
     "finance.view",
   ],
-  STAFF: ["customers.view", "customers.create"],
+  STAFF: [
+    "customers.view",
+    "customers.create",
+    "orders.view",
+    "orders.create",
+    "orders.changeStatus",
+    "orders.viewRates",
+    "orders.deliver",
+  ],
 };
 
 export function can(role: RoleName, permission: Permission): boolean {
   return rolePermissions[role].includes(permission);
 }
+
