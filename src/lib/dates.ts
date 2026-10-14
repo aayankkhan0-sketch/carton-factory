@@ -24,3 +24,7 @@ export function formatDate(date: Date): string {
   });
 }
 
+// Days from "today" until the date. Negative means the date has passed.
+export function dayDiff(date: Date, today: string): number {
+  return Math.round((date.getTime() - toDateOnly(today).getTime()) / 86_400_000);
+}
