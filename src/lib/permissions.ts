@@ -14,6 +14,13 @@ export type Permission =
   | "orders.viewRates"
   | "orders.deliver"
   | "orders.voidDelivery"
+  | "inventory.view"
+  | "inventory.manageItems"
+  | "inventory.stockIn"
+  | "inventory.stockOut"
+  | "inventory.adjust"
+  | "inventory.void"
+  | "inventory.viewCosts"
   | "finance.view";
 
 const rolePermissions: Record<RoleName, Permission[]> = {
@@ -31,6 +38,13 @@ const rolePermissions: Record<RoleName, Permission[]> = {
     "orders.viewRates",
     "orders.deliver",
     "orders.voidDelivery",
+    "inventory.view",
+    "inventory.manageItems",
+    "inventory.stockIn",
+    "inventory.stockOut",
+    "inventory.adjust",
+    "inventory.void",
+    "inventory.viewCosts",
     "finance.view",
   ],
   STAFF: [
@@ -41,6 +55,9 @@ const rolePermissions: Record<RoleName, Permission[]> = {
     "orders.changeStatus",
     "orders.viewRates",
     "orders.deliver",
+    "inventory.view",
+    "inventory.stockIn",
+    "inventory.stockOut",
   ],
 };
 
