@@ -7,6 +7,7 @@ import { prisma } from "@/lib/prisma";
 import { getCurrentUser } from "@/lib/auth";
 import { can } from "@/lib/permissions";
 import { toDateOnly } from "@/lib/dates";
+import { formatCents, toCents } from "@/lib/money";
 import { FLOW_STATUSES, isFlowStatus, type SimpleState } from "@/lib/orders";
 import {
   orderSchema,
@@ -190,6 +191,14 @@ export async function updateOrder(
       return "This order is locked. Only the notes can be changed now.";
     }
 
+    // Lock this order first, without changing anything yet.
+    // A payment being saved at the same moment waits here.
+    const locked = await tx.order.updateMany({
+      where: { id: orderId, factoryId: user.factoryId, status },
+      data: { status },
+    });
+    if (locked.count === 0) return CHANGED_MESSAGE;
+
     const deliveryCount = await tx.delivery.count({
       where: { orderId, factoryId: user.factoryId },
     });
@@ -197,9 +206,25 @@ export async function updateOrder(
       return "This order has delivery records, so the box lines can no longer be changed. Only the notes can be edited.";
     }
 
+    // The new total can never be lower than what the customer has already paid on this order.
+    const paidAggregate = await tx.payment.aggregate({
+      where: { orderId, factoryId: user.factoryId, voidedAt: null },
+      _sum: { amount: true },
+    });
+    const paidCents = toCents(paidAggregate._sum.amount?.toString() ?? "0");
+    const newTotalCents = lines.reduce(
+      (sum, l) => sum + Number(l.quantity) * toCents(l.rate),
+      0
+    );
+    if (newTotalCents < paidCents) {
+      return `The new total (${formatCents(newTotalCents)}) is less than the ${formatCents(
+        paidCents
+      )} already paid on this order. If a payment was a mistake, void it first.`;
+    }
+
     // The customer is never changed here, only dates, priority, notes and box lines.
-    const updated = await tx.order.updateMany({
-      where: { id: orderId, factoryId: user.factoryId, status },
+    await tx.order.updateMany({
+      where: { id: orderId, factoryId: user.factoryId },
       data: {
         orderDate: toDateOnly(data.orderDate),
         deliveryDate: toDateOnly(data.deliveryDate),
@@ -207,7 +232,6 @@ export async function updateOrder(
         notes: data.notes || null,
       },
     });
-    if (updated.count === 0) return CHANGED_MESSAGE;
 
     await tx.orderItem.deleteMany({
       where: { orderId, factoryId: user.factoryId },

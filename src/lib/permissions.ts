@@ -21,6 +21,9 @@ export type Permission =
   | "inventory.adjust"
   | "inventory.void"
   | "inventory.viewCosts"
+  | "payments.view"
+  | "payments.create"
+  | "payments.void"
   | "finance.view";
 
 const rolePermissions: Record<RoleName, Permission[]> = {
@@ -45,6 +48,9 @@ const rolePermissions: Record<RoleName, Permission[]> = {
     "inventory.adjust",
     "inventory.void",
     "inventory.viewCosts",
+    "payments.view",
+    "payments.create",
+    "payments.void",
     "finance.view",
   ],
   STAFF: [
@@ -64,4 +70,5 @@ const rolePermissions: Record<RoleName, Permission[]> = {
 export function can(role: RoleName, permission: Permission): boolean {
   return rolePermissions[role].includes(permission);
 }
+
 

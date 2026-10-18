@@ -20,6 +20,7 @@ import { voidDelivery } from "../delivery-actions";
 import { StatusChanger } from "./status-changer";
 import { CancelOrder } from "./cancel-order";
 import { VoidDelivery } from "./void-delivery";
+import { OrderPayments } from "./order-payments";
 
 async function OrderDetail({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
@@ -246,6 +247,14 @@ async function OrderDetail({ params }: { params: Promise<{ id: string }> }) {
         )}
       </section>
 
+      <Suspense fallback={null}>
+        <OrderPayments
+          orderId={order.id}
+          totalCents={totalCents}
+          cancelled={order.status === "CANCELLED"}
+        />
+      </Suspense>
+
       {order.deliveries.length > 0 && (
         <section className="rounded-xl border bg-white p-4">
           <h2 className="mb-3 text-lg font-bold">Deliveries</h2>
@@ -335,4 +344,6 @@ export default function OrderDetailPage({ params }: { params: Promise<{ id: stri
     </Suspense>
   );
 }
+
+
 

@@ -43,6 +43,15 @@ enum InventoryTxType {
   @@map("inventory_tx_type")
 }
 
+enum PaymentMethod {
+  CASH
+  BANK_TRANSFER
+  CHEQUE
+  OTHER
+
+  @@map("payment_method")
+}
+
 model Factory {
   id                    String                 @id @default(uuid()) @db.Uuid
   name                  String
@@ -59,6 +68,7 @@ model Factory {
   deliveryItems         DeliveryItem[]
   inventoryItems        InventoryItem[]
   inventoryTransactions InventoryTransaction[]
+  payments              Payment[]
 
   @@map("factories")
 }
@@ -78,6 +88,8 @@ model User {
   deliveriesVoided  Delivery[]             @relation("DeliveryVoidedBy")
   inventoryCreated  InventoryTransaction[] @relation("InventoryCreatedBy")
   inventoryVoided   InventoryTransaction[] @relation("InventoryVoidedBy")
+  paymentsCreated   Payment[]              @relation("PaymentCreatedBy")
+  paymentsVoided    Payment[]              @relation("PaymentVoidedBy")
 
   @@index([factoryId])
   @@map("users")
@@ -97,6 +109,7 @@ model Customer {
   updatedAt   DateTime  @updatedAt @map("updated_at")
   factory     Factory   @relation(fields: [factoryId], references: [id])
   orders      Order[]
+  payments    Payment[]
 
   @@index([factoryId, name])
   @@map("customers")
@@ -122,6 +135,7 @@ model Order {
   records               ProductionRecord[]
   deliveries            Delivery[]
   inventoryTransactions InventoryTransaction[]
+  payments              Payment[]
 
   @@unique([factoryId, orderNumber])
   @@index([factoryId, status])
@@ -246,3 +260,32 @@ model InventoryTransaction {
   @@index([factoryId, txDate])
   @@map("inventory_transactions")
 }
+
+model Payment {
+  id            String        @id @default(uuid()) @db.Uuid
+  factoryId     String        @map("factory_id") @db.Uuid
+  customerId    String        @map("customer_id") @db.Uuid
+  orderId       String?       @map("order_id") @db.Uuid
+  amount        Decimal       @db.Decimal(14, 2)
+  paymentDate   DateTime      @map("payment_date") @db.Date
+  method        PaymentMethod
+  referenceNo   String?       @map("reference_no")
+  notes         String?
+  submissionKey String?       @unique @map("submission_key") @db.Uuid
+  createdById   String        @map("created_by_id") @db.Uuid
+  createdAt     DateTime      @default(now()) @map("created_at")
+  voidedAt      DateTime?     @map("voided_at")
+  voidedById    String?       @map("voided_by_id") @db.Uuid
+  voidReason    String?       @map("void_reason")
+  factory       Factory       @relation(fields: [factoryId], references: [id])
+  customer      Customer      @relation(fields: [customerId], references: [id])
+  order         Order?        @relation(fields: [orderId], references: [id])
+  createdBy     User          @relation("PaymentCreatedBy", fields: [createdById], references: [id])
+  voidedBy      User?         @relation("PaymentVoidedBy", fields: [voidedById], references: [id])
+
+  @@index([factoryId, paymentDate])
+  @@index([customerId])
+  @@index([orderId])
+  @@map("payments")
+}
+

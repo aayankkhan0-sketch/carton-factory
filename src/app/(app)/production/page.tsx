@@ -282,4 +282,3 @@ export default function ProductionPage({ searchParams }: { searchParams: SearchP
     </div>
   );
 }
-
