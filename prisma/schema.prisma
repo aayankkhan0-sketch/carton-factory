@@ -69,6 +69,8 @@ model Factory {
   inventoryItems        InventoryItem[]
   inventoryTransactions InventoryTransaction[]
   payments              Payment[]
+  expenseCategories     ExpenseCategory[]
+  expenses              Expense[]
 
   @@map("factories")
 }
@@ -90,6 +92,8 @@ model User {
   inventoryVoided   InventoryTransaction[] @relation("InventoryVoidedBy")
   paymentsCreated   Payment[]              @relation("PaymentCreatedBy")
   paymentsVoided    Payment[]              @relation("PaymentVoidedBy")
+  expensesCreated   Expense[]              @relation("ExpenseCreatedBy")
+  expensesVoided    Expense[]              @relation("ExpenseVoidedBy")
 
   @@index([factoryId])
   @@map("users")
@@ -287,5 +291,43 @@ model Payment {
   @@index([customerId])
   @@index([orderId])
   @@map("payments")
+}
+
+model ExpenseCategory {
+  id         String    @id @default(uuid()) @db.Uuid
+  factoryId  String    @map("factory_id") @db.Uuid
+  name       String
+  archivedAt DateTime? @map("archived_at")
+  createdAt  DateTime  @default(now()) @map("created_at")
+  factory    Factory   @relation(fields: [factoryId], references: [id])
+  expenses   Expense[]
+
+  @@unique([factoryId, name])
+  @@map("expense_categories")
+}
+
+model Expense {
+  id            String          @id @default(uuid()) @db.Uuid
+  factoryId     String          @map("factory_id") @db.Uuid
+  categoryId    String          @map("category_id") @db.Uuid
+  amount        Decimal         @db.Decimal(14, 2)
+  expenseDate   DateTime        @map("expense_date") @db.Date
+  description   String
+  method        PaymentMethod
+  notes         String?
+  submissionKey String?         @unique @map("submission_key") @db.Uuid
+  createdById   String          @map("created_by_id") @db.Uuid
+  createdAt     DateTime        @default(now()) @map("created_at")
+  voidedAt      DateTime?       @map("voided_at")
+  voidedById    String?         @map("voided_by_id") @db.Uuid
+  voidReason    String?         @map("void_reason")
+  factory       Factory         @relation(fields: [factoryId], references: [id])
+  category      ExpenseCategory @relation(fields: [categoryId], references: [id])
+  createdBy     User            @relation("ExpenseCreatedBy", fields: [createdById], references: [id])
+  voidedBy      User?           @relation("ExpenseVoidedBy", fields: [voidedById], references: [id])
+
+  @@index([factoryId, expenseDate])
+  @@index([categoryId])
+  @@map("expenses")
 }
 

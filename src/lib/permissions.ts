@@ -24,6 +24,10 @@ export type Permission =
   | "payments.view"
   | "payments.create"
   | "payments.void"
+  | "expenses.view"
+  | "expenses.create"
+  | "expenses.void"
+  | "expenses.manageCategories"
   | "finance.view";
 
 const rolePermissions: Record<RoleName, Permission[]> = {
@@ -51,6 +55,10 @@ const rolePermissions: Record<RoleName, Permission[]> = {
     "payments.view",
     "payments.create",
     "payments.void",
+    "expenses.view",
+    "expenses.create",
+    "expenses.void",
+    "expenses.manageCategories",
     "finance.view",
   ],
   STAFF: [
@@ -70,5 +78,4 @@ const rolePermissions: Record<RoleName, Permission[]> = {
 export function can(role: RoleName, permission: Permission): boolean {
   return rolePermissions[role].includes(permission);
 }
-
 
