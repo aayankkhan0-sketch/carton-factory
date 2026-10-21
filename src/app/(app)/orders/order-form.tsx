@@ -7,7 +7,9 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { BOX_TYPES } from "@/lib/orders";
 import { formatCents, toCents } from "@/lib/money";
+import type { MaterialOption } from "@/lib/costing";
 import type { OrderFieldName, OrderFormState } from "@/validations/order";
+import { CostingEditor } from "./costing-editor";
 
 type Customer = { id: string; name: string; companyName: string | null };
 
@@ -33,6 +35,8 @@ type Props = {
   lockCustomer?: boolean;
   submitLabel?: string;
   cancelHref?: string;
+  showCosting?: boolean;
+  materials?: MaterialOption[];
 };
 
 const emptyState: OrderFormState = {};
@@ -66,6 +70,8 @@ export function OrderForm({
   lockCustomer = false,
   submitLabel = "Save Order",
   cancelHref = "/orders",
+  showCosting = false,
+  materials = [],
 }: Props) {
   const [state, formAction, pending] = useActionState(action, emptyState);
   const [lines, setLines] = useState<Line[]>(
@@ -83,6 +89,10 @@ export function OrderForm({
   }
 
   const grandTotal = lines.reduce((sum, line) => sum + lineTotal(line), 0);
+  const totalBoxes = lines.reduce(
+    (sum, line) => sum + (/^\d+$/.test(line.quantity) ? Number(line.quantity) : 0),
+    0
+  );
   const lockedName = customers.find((c) => c.id === initial?.customerId)?.name ?? "";
 
   return (
@@ -276,6 +286,19 @@ export function OrderForm({
         </button>
       </div>
 
+      <div className="rounded-xl bg-gray-100 p-4 text-xl">
+        Order total: <span className="font-bold">{formatCents(grandTotal)}</span>
+      </div>
+
+      {showCosting && (
+        <CostingEditor
+          materials={materials}
+          sellingCents={grandTotal}
+          totalBoxes={totalBoxes}
+          errors={state.costingErrors}
+        />
+      )}
+
       <div className="space-y-2">
         <Label htmlFor="notes">Notes</Label>
         <textarea
@@ -289,10 +312,6 @@ export function OrderForm({
       </div>
 
       <input type="hidden" name="items" value={JSON.stringify(lines)} />
-
-      <div className="rounded-xl bg-gray-100 p-4 text-xl">
-        Order total: <span className="font-bold">{formatCents(grandTotal)}</span>
-      </div>
 
       {state.lineErrors && state.lineErrors.length > 0 && (
         <div className="rounded-lg bg-red-50 p-3 text-sm font-medium text-red-700">
@@ -317,4 +336,3 @@ export function OrderForm({
     </form>
   );
 }
-

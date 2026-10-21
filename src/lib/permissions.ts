@@ -12,6 +12,8 @@ export type Permission =
   | "orders.changeStatus"
   | "orders.setAnyStage"
   | "orders.viewRates"
+  | "orders.viewCosting"
+  | "orders.editCosting"
   | "orders.deliver"
   | "orders.voidDelivery"
   | "inventory.view"
@@ -43,6 +45,8 @@ const rolePermissions: Record<RoleName, Permission[]> = {
     "orders.changeStatus",
     "orders.setAnyStage",
     "orders.viewRates",
+    "orders.viewCosting",
+    "orders.editCosting",
     "orders.deliver",
     "orders.voidDelivery",
     "inventory.view",

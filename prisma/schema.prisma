@@ -52,6 +52,13 @@ enum PaymentMethod {
   @@map("payment_method")
 }
 
+enum CostLineKind {
+  MATERIAL
+  OTHER
+
+  @@map("cost_line_kind")
+}
+
 model Factory {
   id                    String                 @id @default(uuid()) @db.Uuid
   name                  String
@@ -63,6 +70,7 @@ model Factory {
   customers             Customer[]
   orders                Order[]
   orderItems            OrderItem[]
+  orderCostLines        OrderCostLine[]
   productionRecords     ProductionRecord[]
   deliveries            Delivery[]
   deliveryItems         DeliveryItem[]
@@ -136,6 +144,7 @@ model Order {
   customer              Customer               @relation(fields: [customerId], references: [id])
   createdBy             User                   @relation(fields: [createdById], references: [id])
   items                 OrderItem[]
+  costLines             OrderCostLine[]
   records               ProductionRecord[]
   deliveries            Delivery[]
   inventoryTransactions InventoryTransaction[]
@@ -164,6 +173,26 @@ model OrderItem {
 
   @@index([orderId])
   @@map("order_items")
+}
+
+model OrderCostLine {
+  id              String         @id @default(uuid()) @db.Uuid
+  factoryId       String         @map("factory_id") @db.Uuid
+  orderId         String         @map("order_id") @db.Uuid
+  kind            CostLineKind
+  position        Int            @default(0)
+  name            String
+  inventoryItemId String?        @map("inventory_item_id") @db.Uuid
+  quantity        Decimal        @db.Decimal(14, 2)
+  unit            String?
+  unitCost        Decimal        @map("unit_cost") @db.Decimal(12, 2)
+  createdAt       DateTime       @default(now()) @map("created_at")
+  factory         Factory        @relation(fields: [factoryId], references: [id])
+  order           Order          @relation(fields: [orderId], references: [id])
+  inventoryItem   InventoryItem? @relation(fields: [inventoryItemId], references: [id])
+
+  @@index([orderId, position])
+  @@map("order_cost_lines")
 }
 
 model ProductionRecord {
@@ -232,6 +261,7 @@ model InventoryItem {
   updatedAt    DateTime               @updatedAt @map("updated_at")
   factory      Factory                @relation(fields: [factoryId], references: [id])
   transactions InventoryTransaction[]
+  costLines    OrderCostLine[]
 
   @@unique([factoryId, name])
   @@index([factoryId, category])
@@ -330,4 +360,3 @@ model Expense {
   @@index([categoryId])
   @@map("expenses")
 }
-

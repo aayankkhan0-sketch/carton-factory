@@ -9,7 +9,9 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { METHOD_LABELS } from "@/lib/payments";
 import { formatCents, toCents } from "@/lib/money";
+import { formatQty } from "@/lib/inventory";
 import { todayInKarachi, toDateOnly, formatDate } from "@/lib/dates";
+import { getPurchases, sumPurchasesCents } from "@/lib/purchases";
 import { voidExpense } from "./actions";
 import { VoidExpense } from "./void-expense";
 
@@ -33,7 +35,12 @@ async function ExpenseList({ searchParams }: { searchParams: SearchParams }) {
   const showVoided = voided === "1";
   const fromDate = validDate(from);
   const toDate = validDate(to);
+  const rawOnly = category === "raw";
   const categoryFilter = category && z.uuid().safeParse(category).success ? category : "";
+  const categoryParam = rawOnly ? "raw" : categoryFilter;
+
+  const includeExpenses = !rawOnly;
+  const includePurchases = !categoryFilter;
 
   const user = await getCurrentUser();
   if (!user) return null;
@@ -49,6 +56,8 @@ async function ExpenseList({ searchParams }: { searchParams: SearchParams }) {
   const canVoid = can(user.role, "expenses.void");
   const today = todayInKarachi();
   const monthStart = today.slice(0, 8) + "01";
+  const fromValue = fromDate ? toDateOnly(fromDate) : undefined;
+  const toValue = toDate ? toDateOnly(toDate) : undefined;
 
   const categories = await prisma.expenseCategory.findMany({
     where: { factoryId: user.factoryId },
@@ -59,10 +68,10 @@ async function ExpenseList({ searchParams }: { searchParams: SearchParams }) {
 
   const base: Prisma.ExpenseWhereInput = { factoryId: user.factoryId };
   if (categoryFilter) base.categoryId = categoryFilter;
-  if (fromDate || toDate) {
+  if (fromValue || toValue) {
     base.expenseDate = {
-      ...(fromDate ? { gte: toDateOnly(fromDate) } : {}),
-      ...(toDate ? { lte: toDateOnly(toDate) } : {}),
+      ...(fromValue ? { gte: fromValue } : {}),
+      ...(toValue ? { lte: toValue } : {}),
     };
   }
   if (query) {
@@ -71,29 +80,50 @@ async function ExpenseList({ searchParams }: { searchParams: SearchParams }) {
       { notes: { contains: query, mode: "insensitive" } },
     ];
   }
-
   const listWhere: Prisma.ExpenseWhereInput = showVoided ? base : { ...base, voidedAt: null };
 
-  const expenses = await prisma.expense.findMany({
-    where: listWhere,
-    orderBy: [{ expenseDate: "desc" }, { createdAt: "desc" }],
-    take: 100,
-    include: {
-      category: { select: { name: true } },
-      createdBy: { select: { fullName: true } },
-      voidedBy: { select: { fullName: true } },
-    },
-  });
+  const expenses = includeExpenses
+    ? await prisma.expense.findMany({
+        where: listWhere,
+        orderBy: [{ expenseDate: "desc" }, { createdAt: "desc" }],
+        take: 100,
+        include: {
+          category: { select: { name: true } },
+          createdBy: { select: { fullName: true } },
+          voidedBy: { select: { fullName: true } },
+        },
+      })
+    : [];
 
-  const listSum = await prisma.expense.aggregate({
-    where: { ...base, voidedAt: null },
-    _sum: { amount: true },
-  });
-  const todaySum = await prisma.expense.aggregate({
+  const purchases = includePurchases
+    ? await getPurchases(user.factoryId, {
+        from: fromValue,
+        to: toValue,
+        query: query || undefined,
+        includeVoided: showVoided,
+        take: 100,
+      })
+    : [];
+
+  const listExpenseSum = includeExpenses
+    ? await prisma.expense.aggregate({
+        where: { ...base, voidedAt: null },
+        _sum: { amount: true },
+      })
+    : null;
+  const listPurchaseCents = includePurchases
+    ? await sumPurchasesCents(user.factoryId, {
+        from: fromValue,
+        to: toValue,
+        query: query || undefined,
+      })
+    : 0;
+
+  const todayExpenseSum = await prisma.expense.aggregate({
     where: { factoryId: user.factoryId, voidedAt: null, expenseDate: toDateOnly(today) },
     _sum: { amount: true },
   });
-  const monthSum = await prisma.expense.aggregate({
+  const monthExpenseSum = await prisma.expense.aggregate({
     where: {
       factoryId: user.factoryId,
       voidedAt: null,
@@ -111,24 +141,61 @@ async function ExpenseList({ searchParams }: { searchParams: SearchParams }) {
     _sum: { amount: true },
   });
 
-  const listCents = toCents(listSum._sum.amount?.toString() ?? "0");
-  const todayCents = toCents(todaySum._sum.amount?.toString() ?? "0");
-  const monthCents = toCents(monthSum._sum.amount?.toString() ?? "0");
+  const todayPurchaseCents = await sumPurchasesCents(user.factoryId, {
+    from: toDateOnly(today),
+    to: toDateOnly(today),
+  });
+  const monthPurchaseCents = await sumPurchasesCents(user.factoryId, {
+    from: toDateOnly(monthStart),
+    to: toDateOnly(today),
+  });
 
-  const breakdown = breakdownRows
-    .map((row) => ({
+  const listCents =
+    toCents(listExpenseSum?._sum.amount?.toString() ?? "0") + listPurchaseCents;
+  const todayCents = toCents(todayExpenseSum._sum.amount?.toString() ?? "0") + todayPurchaseCents;
+  const monthCents = toCents(monthExpenseSum._sum.amount?.toString() ?? "0") + monthPurchaseCents;
+
+  const breakdown = [
+    ...breakdownRows.map((row) => ({
       name: categoryName.get(row.categoryId) ?? "Other",
       cents: toCents(row._sum.amount?.toString() ?? "0"),
-    }))
+    })),
+    { name: "Raw Materials (from Inventory)", cents: monthPurchaseCents },
+  ]
     .filter((row) => row.cents > 0)
     .sort((a, b) => b.cents - a.cents);
 
-  const filtersOn = !!(query || categoryFilter || fromDate || toDate);
+  type Entry =
+    | { kind: "expense"; sortDate: number; created: number; expense: (typeof expenses)[number] }
+    | { kind: "purchase"; sortDate: number; created: number; purchase: (typeof purchases)[number] };
+
+  const entries: Entry[] = [
+    ...expenses.map(
+      (expense): Entry => ({
+        kind: "expense",
+        sortDate: expense.expenseDate.getTime(),
+        created: expense.createdAt.getTime(),
+        expense,
+      })
+    ),
+    ...purchases.map(
+      (purchase): Entry => ({
+        kind: "purchase",
+        sortDate: purchase.date.getTime(),
+        created: purchase.createdAt.getTime(),
+        purchase,
+      })
+    ),
+  ]
+    .sort((a, b) => b.sortDate - a.sortDate || b.created - a.created)
+    .slice(0, 100);
+
+  const filtersOn = !!(query || categoryParam || fromDate || toDate);
 
   const voidedHref = (nextVoided: boolean) => {
     const params = new URLSearchParams();
     if (query) params.set("q", query);
-    if (categoryFilter) params.set("category", categoryFilter);
+    if (categoryParam) params.set("category", categoryParam);
     if (fromDate) params.set("from", fromDate);
     if (toDate) params.set("to", toDate);
     if (nextVoided) params.set("voided", "1");
@@ -182,15 +249,16 @@ async function ExpenseList({ searchParams }: { searchParams: SearchParams }) {
           <Input
             name="q"
             defaultValue={query}
-            placeholder="Search description or notes"
+            placeholder="Search description, item or supplier"
             className="h-11 min-w-0 flex-1 text-base"
           />
           <select
             name="category"
-            defaultValue={categoryFilter}
+            defaultValue={categoryParam}
             className="h-11 rounded-md border border-input bg-transparent px-3 text-base"
           >
             <option value="">All categories</option>
+            <option value="raw">Raw Materials (from Inventory)</option>
             {categories.map((c) => (
               <option key={c.id} value={c.id}>
                 {c.name}
@@ -242,30 +310,69 @@ async function ExpenseList({ searchParams }: { searchParams: SearchParams }) {
 
       <div className="flex flex-wrap items-center justify-between gap-2 text-sm text-gray-500">
         <p>
-          {expenses.length} expense{expenses.length === 1 ? "" : "s"}
-          {expenses.length === 100 ? " (latest 100)" : ""}
+          {entries.length} entr{entries.length === 1 ? "y" : "ies"}
+          {entries.length === 100 ? " (latest 100)" : ""}
           {" · "}
           <span className="font-semibold text-gray-900">
             Total of this list: {formatCents(listCents)}
           </span>
         </p>
         <Link href={voidedHref(!showVoided)} className="underline">
-          {showVoided ? "Hide voided expenses" : "Show voided expenses"}
+          {showVoided ? "Hide voided entries" : "Show voided entries"}
         </Link>
       </div>
 
-      {expenses.length === 0 ? (
+      {entries.length === 0 ? (
         <div className="rounded-xl border bg-white p-8 text-center text-gray-500">
           {filtersOn
-            ? "No expenses found. Try a different search or filter."
+            ? "Nothing found. Try a different search or filter."
             : "No expenses yet. Click Record Expense to add the first one."}
         </div>
       ) : (
         <div className="space-y-3">
-          {expenses.map((e) => {
+          {entries.map((entry) => {
+            if (entry.kind === "purchase") {
+              const p = entry.purchase;
+              return (
+                <div key={`p-${p.id}`} className="rounded-xl border border-dashed bg-white p-4">
+                  <div className={p.voided ? "text-gray-400 line-through" : ""}>
+                    <div className="flex items-start justify-between gap-3">
+                      <div>
+                        <p className="text-lg font-semibold">{p.itemName} purchase</p>
+                        <p className="text-sm">Raw Materials · from Inventory</p>
+                      </div>
+                      <p className="text-xl font-bold">{formatCents(p.totalCents)}</p>
+                    </div>
+                    <div className="mt-2 flex flex-wrap gap-x-5 gap-y-1 text-sm">
+                      <span>{formatDate(p.date)}</span>
+                      <span>
+                        {formatQty(p.quantity, p.unit)} × {formatCents(p.unitCostCents)}
+                      </span>
+                      {p.supplierName && <span>Supplier: {p.supplierName}</span>}
+                    </div>
+                    {p.note && <p className="mt-1 text-sm">Note: {p.note}</p>}
+                  </div>
+                  <p className="mt-1 text-sm text-gray-500">
+                    Recorded in Inventory by {p.createdBy}.{" "}
+                    <Link href={`/inventory/${p.itemId}`} className="underline">
+                      View item
+                    </Link>{" "}
+                    (a mistake is voided there)
+                  </p>
+                  {p.voided && (
+                    <p className="text-sm font-medium text-red-700">
+                      Voided by {p.voidedBy ?? "Owner"}
+                      {p.voidReason ? `: ${p.voidReason}` : ""}
+                    </p>
+                  )}
+                </div>
+              );
+            }
+
+            const e = entry.expense;
             const isVoided = !!e.voidedAt;
             return (
-              <div key={e.id} className="rounded-xl border bg-white p-4">
+              <div key={`e-${e.id}`} className="rounded-xl border bg-white p-4">
                 <div className={isVoided ? "text-gray-400 line-through" : ""}>
                   <div className="flex items-start justify-between gap-3">
                     <div>
@@ -294,6 +401,11 @@ async function ExpenseList({ searchParams }: { searchParams: SearchParams }) {
           })}
         </div>
       )}
+
+      <p className="text-sm text-gray-500">
+        Raw material purchases come from Stock In entries that have a cost. Entries without a cost
+        are not counted.
+      </p>
     </div>
   );
 }

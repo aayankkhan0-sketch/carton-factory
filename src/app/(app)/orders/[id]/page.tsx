@@ -21,6 +21,7 @@ import { StatusChanger } from "./status-changer";
 import { CancelOrder } from "./cancel-order";
 import { VoidDelivery } from "./void-delivery";
 import { OrderPayments } from "./order-payments";
+import { OrderCosting } from "./order-costing";
 
 async function OrderDetail({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
@@ -248,6 +249,15 @@ async function OrderDetail({ params }: { params: Promise<{ id: string }> }) {
       </section>
 
       <Suspense fallback={null}>
+        <OrderCosting
+          orderId={order.id}
+          sellingCents={totalCents}
+          totalBoxes={totalQuantity}
+          cancelled={order.status === "CANCELLED"}
+        />
+      </Suspense>
+
+      <Suspense fallback={null}>
         <OrderPayments
           orderId={order.id}
           totalCents={totalCents}
@@ -344,6 +354,4 @@ export default function OrderDetailPage({ params }: { params: Promise<{ id: stri
     </Suspense>
   );
 }
-
-
 

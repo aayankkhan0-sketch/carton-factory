@@ -4,6 +4,7 @@ import { prisma } from "@/lib/prisma";
 import { getCurrentUser } from "@/lib/auth";
 import { can } from "@/lib/permissions";
 import { todayInKarachi } from "@/lib/dates";
+import { getMaterialOptions } from "@/lib/material-options";
 import { OrderForm } from "../order-form";
 import { createOrder } from "../actions";
 
@@ -40,12 +41,19 @@ async function NewOrderContent() {
     );
   }
 
+  const canCosting = can(user.role, "orders.editCosting");
+  const materials = canCosting
+    ? await getMaterialOptions(user.factoryId, can(user.role, "inventory.viewCosts"))
+    : [];
+
   return (
     <div className="rounded-xl border bg-white p-4 md:p-6">
       <OrderForm
         action={createOrder}
         customers={customers}
         defaultOrderDate={todayInKarachi()}
+        showCosting={canCosting}
+        materials={materials}
       />
     </div>
   );
@@ -61,4 +69,3 @@ export default function NewOrderPage() {
     </div>
   );
 }
-

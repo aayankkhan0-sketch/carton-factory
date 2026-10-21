@@ -14,6 +14,7 @@ import {
   type OrderFormState,
   type OrderFieldName,
 } from "@/validations/order";
+import { parseCosting } from "@/validations/costing";
 
 export async function createOrder(
   _previous: OrderFormState,
@@ -33,8 +34,12 @@ export async function createOrder(
 
   const head = orderSchema.safeParse(values);
   const { lines, errors: lineErrors } = parseLines(String(formData.get("items") ?? ""));
+  const costing = parseCosting(
+    String(formData.get("materials") ?? "[]"),
+    String(formData.get("others") ?? "[]")
+  );
 
-  if (!head.success || lineErrors.length > 0) {
+  if (!head.success || lineErrors.length > 0 || costing.errors.length > 0) {
     const errors: Partial<Record<OrderFieldName, string>> = {};
     if (!head.success) {
       const fieldErrors = z.flattenError(head.error).fieldErrors as Record<string, string[] | undefined>;
@@ -42,7 +47,11 @@ export async function createOrder(
         if (messages && messages[0]) errors[key as OrderFieldName] = messages[0];
       }
     }
-    return { errors, lineErrors, values };
+    return { errors, lineErrors, costingErrors: costing.errors, values };
+  }
+
+  if (costing.lines.length > 0 && !can(user.role, "orders.editCosting")) {
+    return { message: "You do not have permission to add costing.", values };
   }
 
   const data = head.data;
@@ -54,6 +63,23 @@ export async function createOrder(
   });
   if (!customer) {
     return { errors: { customerId: "Customer not found" }, values };
+  }
+
+  // Materials picked from Inventory must belong to this factory.
+  const itemIds = Array.from(
+    new Set(costing.lines.map((l) => l.inventoryItemId).filter((id): id is string => !!id))
+  );
+  if (itemIds.length > 0) {
+    const found = await prisma.inventoryItem.findMany({
+      where: { factoryId: user.factoryId, id: { in: itemIds } },
+      select: { id: true },
+    });
+    if (found.length !== itemIds.length) {
+      return {
+        costingErrors: ["A selected material was not found. Please reload the page and try again."],
+        values,
+      };
+    }
   }
 
   await prisma.$transaction(async (tx) => {
@@ -86,6 +112,21 @@ export async function createOrder(
             rate: l.rate,
           })),
         },
+        costLines:
+          costing.lines.length > 0
+            ? {
+                create: costing.lines.map((l, index) => ({
+                  factoryId: user.factoryId,
+                  kind: l.kind,
+                  position: index,
+                  name: l.name,
+                  inventoryItemId: l.inventoryItemId,
+                  quantity: l.quantity,
+                  unit: l.unit,
+                  unitCost: l.unitCost,
+                })),
+              }
+            : undefined,
         records: {
           create: {
             factoryId: user.factoryId,

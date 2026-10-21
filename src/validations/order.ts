@@ -15,6 +15,7 @@ export type OrderFieldName = (typeof orderFieldNames)[number];
 export type OrderFormState = {
   errors?: Partial<Record<OrderFieldName, string>>;
   lineErrors?: string[];
+  costingErrors?: string[];
   values?: Partial<Record<OrderFieldName, string>>;
   message?: string;
 };
@@ -124,4 +125,3 @@ export function parseLines(raw: string): { lines: OrderLine[]; errors: string[] 
 
   return { lines, errors };
 }
-
