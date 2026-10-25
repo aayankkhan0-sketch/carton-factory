@@ -5,6 +5,11 @@ export type Permission =
   | "customers.create"
   | "customers.edit"
   | "customers.archive"
+  | "quotations.view"
+  | "quotations.create"
+  | "quotations.edit"
+  | "quotations.confirm"
+  | "quotations.discard"
   | "orders.view"
   | "orders.create"
   | "orders.edit"
@@ -38,6 +43,11 @@ const rolePermissions: Record<RoleName, Permission[]> = {
     "customers.create",
     "customers.edit",
     "customers.archive",
+    "quotations.view",
+    "quotations.create",
+    "quotations.edit",
+    "quotations.confirm",
+    "quotations.discard",
     "orders.view",
     "orders.create",
     "orders.edit",

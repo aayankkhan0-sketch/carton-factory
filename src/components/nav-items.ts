@@ -1,6 +1,7 @@
 import {
   LayoutDashboard,
   Users,
+  Calculator,
   ClipboardList,
   Factory,
   Boxes,
@@ -21,6 +22,7 @@ export type NavItem = {
 export const navItems: NavItem[] = [
   { label: "Dashboard", href: "/", icon: LayoutDashboard, mobilePrimary: true },
   { label: "Customers", href: "/customers", icon: Users },
+  { label: "Quotations", href: "/quotations", icon: Calculator },
   { label: "Orders", href: "/orders", icon: ClipboardList, mobilePrimary: true },
   { label: "Production", href: "/production", icon: Factory, mobilePrimary: true },
   { label: "Inventory", href: "/inventory", icon: Boxes, mobilePrimary: true },
@@ -34,3 +36,4 @@ export function isActive(pathname: string, href: string): boolean {
   if (href === "/") return pathname === "/";
   return pathname === href || pathname.startsWith(href + "/");
 }
+
