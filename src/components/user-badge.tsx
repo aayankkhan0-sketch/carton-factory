@@ -13,10 +13,7 @@ export async function UserBadge() {
 
   return (
     <span className="text-gray-700">
-      {user.factory.name} ·{" "}
-      <span className="font-semibold">{user.fullName}</span> (
-      {user.role === "OWNER" ? "Owner" : "Staff"})
+      {user.factory.name} · <span className="font-semibold">{user.fullName}</span>
     </span>
   );
 }
-

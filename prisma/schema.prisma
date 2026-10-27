@@ -9,7 +9,6 @@ datasource db {
 
 enum Role {
   OWNER
-  STAFF
 
   @@map("user_role")
 }
@@ -100,7 +99,7 @@ model User {
   factoryId          String                 @map("factory_id") @db.Uuid
   fullName           String                 @map("full_name")
   email              String                 @unique
-  role               Role                   @default(STAFF)
+  role               Role                   @default(OWNER)
   isActive           Boolean                @default(true) @map("is_active")
   createdAt          DateTime               @default(now()) @map("created_at")
   factory            Factory                @relation(fields: [factoryId], references: [id])
@@ -442,3 +441,7 @@ model Expense {
   @@index([categoryId])
   @@map("expenses")
 }
+
+
+
+

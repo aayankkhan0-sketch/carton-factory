@@ -1,4 +1,5 @@
-export type RoleName = "OWNER" | "STAFF";
+// The software has one kind of login: the Owner.
+export type RoleName = "OWNER";
 
 export type Permission =
   | "customers.view"
@@ -75,21 +76,8 @@ const rolePermissions: Record<RoleName, Permission[]> = {
     "expenses.manageCategories",
     "finance.view",
   ],
-  STAFF: [
-    "customers.view",
-    "customers.create",
-    "orders.view",
-    "orders.create",
-    "orders.changeStatus",
-    "orders.viewRates",
-    "orders.deliver",
-    "inventory.view",
-    "inventory.stockIn",
-    "inventory.stockOut",
-  ],
 };
 
 export function can(role: RoleName, permission: Permission): boolean {
   return rolePermissions[role].includes(permission);
 }
-
