@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { getCurrentUser } from "@/lib/auth";
 import {
   PRESETS,
   PRESET_LABELS,
@@ -9,7 +10,7 @@ import {
 } from "@/lib/reports";
 import { PrintButton } from "./print-button";
 
-export function ReportHeader({
+export async function ReportHeader({
   title,
   report,
   range,
@@ -18,11 +19,21 @@ export function ReportHeader({
   report: string;
   range: DateRange;
 }) {
+  const user = await getCurrentUser();
+  const factory = user?.factory;
+  const contact = factory ? [factory.address, factory.phone].filter(Boolean).join(" · ") : "";
+
   return (
     <div className="space-y-3">
       <Link href="/reports" className="no-print text-sm text-gray-600 underline">
         ← Back to Reports
       </Link>
+      {factory && (
+        <div>
+          <p className="text-lg font-bold">{factory.name}</p>
+          {contact && <p className="text-sm text-gray-600">{contact}</p>}
+        </div>
+      )}
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div>
           <h1 className="text-2xl font-bold">{title}</h1>

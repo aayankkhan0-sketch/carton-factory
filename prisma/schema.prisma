@@ -70,6 +70,8 @@ model Factory {
   id                    String                 @id @default(uuid()) @db.Uuid
   name                  String
   currency              String                 @default("PKR")
+  address               String?
+  phone                 String?
   allowNegativeStock    Boolean                @default(false) @map("allow_negative_stock")
   nextOrderNumber       Int                    @default(1) @map("next_order_number")
   nextQuotationNumber   Int                    @default(1) @map("next_quotation_number")

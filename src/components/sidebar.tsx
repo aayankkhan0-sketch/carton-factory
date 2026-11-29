@@ -7,13 +7,13 @@ import { navItems, isActive } from "@/components/nav-items";
 import { logout } from "@/app/login/actions";
 import { cn } from "@/lib/utils";
 
-export function Sidebar() {
+export function Sidebar({ factoryName }: { factoryName: string }) {
   const pathname = usePathname();
 
   return (
     <aside className="fixed inset-y-0 left-0 z-30 hidden w-64 flex-col border-r bg-white md:flex">
       <div className="border-b px-6 py-5">
-        <p className="text-lg font-bold">Carton Factory</p>
+        <p className="text-lg font-bold leading-tight">{factoryName}</p>
         <p className="text-sm text-gray-500">Management System</p>
       </div>
       <nav className="flex-1 space-y-1 overflow-y-auto p-3">
@@ -45,4 +45,3 @@ export function Sidebar() {
     </aside>
   );
 }
-
