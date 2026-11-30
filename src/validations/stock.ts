@@ -5,6 +5,7 @@ import { todayInKarachi } from "@/lib/dates";
 export const stockFieldNames = [
   "txDate",
   "quantity",
+  "supplierId",
   "supplierName",
   "unitCost",
   "orderId",
@@ -29,6 +30,7 @@ export type ParsedStock = {
   txDate: string;
   quantity: string;
   note: string;
+  supplierId: string;
   supplierName: string;
   unitCost: string;
   orderId: string;
@@ -67,7 +69,13 @@ export function parseStockForm(
     errors.note = "Please write a reason (at least 3 letters)";
   }
 
-  const supplierName = kind === "in" ? (raw.supplierName ?? "").trim() : "";
+  const supplierId = kind === "in" ? (raw.supplierId ?? "").trim() : "";
+  if (supplierId !== "" && !z.uuid().safeParse(supplierId).success) {
+    errors.supplierId = "Choose a valid supplier";
+  }
+
+  // A typed name is only used when no supplier account is chosen.
+  const supplierName = kind === "in" && supplierId === "" ? (raw.supplierName ?? "").trim() : "";
   if (supplierName.length > 100) errors.supplierName = "Supplier name is too long";
 
   let unitCost = "";
@@ -79,6 +87,9 @@ export function parseStockForm(
       } else if (Number(unitCost) <= 0 || Number(unitCost) > 1_000_000) {
         errors.unitCost = "Cost must be above 0 and at most Rs. 1,000,000";
       }
+    } else if (supplierId !== "") {
+      errors.unitCost =
+        "Enter the cost per unit, so this purchase is added to the supplier's khata (or choose 'No supplier account')";
     }
   }
 
@@ -102,6 +113,7 @@ export function parseStockForm(
       txDate,
       quantity,
       note,
+      supplierId,
       supplierName,
       unitCost,
       orderId,
@@ -109,4 +121,3 @@ export function parseStockForm(
     },
   };
 }
-

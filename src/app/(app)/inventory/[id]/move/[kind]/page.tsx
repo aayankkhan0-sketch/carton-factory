@@ -7,6 +7,7 @@ import { getCurrentUser } from "@/lib/auth";
 import { can, type Permission } from "@/lib/permissions";
 import { formatQty } from "@/lib/inventory";
 import { formatOrderNumber } from "@/lib/orders";
+import { SUPPLIER_TYPE_LABELS } from "@/lib/supplier-types";
 import { todayInKarachi } from "@/lib/dates";
 import { isStockKind } from "@/validations/stock";
 import { recordStockIn, recordStockOut, recordAdjustment } from "../../../stock-actions";
@@ -76,16 +77,19 @@ async function MoveContent({ params }: { params: Params }) {
     }));
   }
 
-  let suppliers: string[] = [];
+  let suppliers: { id: string; name: string; typeLabel: string }[] = [];
   if (kind === "in") {
-    const rows = await prisma.inventoryTransaction.findMany({
-      where: { factoryId: user.factoryId, supplierName: { not: null } },
-      distinct: ["supplierName"],
-      orderBy: { supplierName: "asc" },
-      select: { supplierName: true },
-      take: 100,
+    const rows = await prisma.supplier.findMany({
+      where: { factoryId: user.factoryId, archivedAt: null },
+      orderBy: { name: "asc" },
+      select: { id: true, name: true, type: true },
+      take: 300,
     });
-    suppliers = rows.map((r) => r.supplierName).filter((s): s is string => !!s);
+    suppliers = rows.map((s) => ({
+      id: s.id,
+      name: s.name,
+      typeLabel: SUPPLIER_TYPE_LABELS[s.type],
+    }));
   }
 
   const action =
@@ -132,3 +136,4 @@ export default function MovePage({ params }: { params: Params }) {
     </div>
   );
 }
+

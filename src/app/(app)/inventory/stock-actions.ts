@@ -23,6 +23,8 @@ function hundredths(value: string | number): number {
 function refresh(itemId: string) {
   revalidatePath("/inventory");
   revalidatePath(`/inventory/${itemId}`);
+  revalidatePath("/suppliers", "layout");
+  revalidatePath("/expenses");
 }
 
 async function record(
@@ -99,6 +101,16 @@ async function record(
       if (!order) return { errors: { orderId: "Order not found" } };
     }
 
+    // The supplier must belong to this factory and must not be archived.
+    let supplier: { id: string; name: string } | null = null;
+    if (kind === "in" && d.supplierId) {
+      supplier = await tx.supplier.findFirst({
+        where: { id: d.supplierId, factoryId: user.factoryId, archivedAt: null },
+        select: { id: true, name: true },
+      });
+      if (!supplier) return { errors: { supplierId: "Supplier not found, or it is archived" } };
+    }
+
     await tx.inventoryTransaction.create({
       data: {
         factoryId: user.factoryId,
@@ -107,7 +119,9 @@ async function record(
         quantityChange: reducesStock ? "-" + quantity : quantity,
         txDate: toDateOnly(d.txDate),
         orderId: kind === "out" && d.orderId ? d.orderId : null,
-        supplierName: kind === "in" && d.supplierName ? d.supplierName : null,
+        supplierId: supplier ? supplier.id : null,
+        supplierName:
+          kind === "in" ? (supplier ? supplier.name : d.supplierName || null) : null,
         unitCost: kind === "in" && d.unitCost ? Number(d.unitCost).toFixed(2) : null,
         note: d.note || null,
         createdById: user.id,
@@ -221,4 +235,3 @@ export async function voidTransaction(
   refresh(result.itemId);
   return { ok: true };
 }
-

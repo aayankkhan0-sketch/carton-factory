@@ -9,6 +9,7 @@ import { formatCents, toCents } from "@/lib/money";
 import type { StockFieldName, StockFormState, StockKind } from "@/validations/stock";
 
 type OrderOption = { id: string; label: string };
+type SupplierOption = { id: string; name: string; typeLabel: string };
 
 type Props = {
   action: (state: StockFormState, formData: FormData) => Promise<StockFormState>;
@@ -17,7 +18,7 @@ type Props = {
   currentLabel: string;
   canViewCosts: boolean;
   orders: OrderOption[];
-  suppliers: string[];
+  suppliers: SupplierOption[];
   defaultDate: string;
   backHref: string;
 };
@@ -49,6 +50,7 @@ export function StockForm({
   const [state, formAction, pending] = useActionState(action, emptyState);
   const [quantity, setQuantity] = useState("");
   const [unitCost, setUnitCost] = useState("");
+  const [supplierId, setSupplierId] = useState("");
 
   const value = (field: StockFieldName, fallback = "") => state.values?.[field] ?? fallback;
   const error = (field: StockFieldName) => state.errors?.[field];
@@ -120,27 +122,54 @@ export function StockForm({
       {mode === "in" && (
         <>
           <div className="space-y-2">
-            <Label htmlFor="supplierName">Supplier name</Label>
-            <Input
-              id="supplierName"
-              name="supplierName"
-              list="supplier-names"
-              defaultValue={value("supplierName")}
-              placeholder="e.g. Ali Traders"
-              autoComplete="off"
-              className="h-12 text-base"
-            />
-            <datalist id="supplier-names">
+            <Label htmlFor="supplierId">Supplier</Label>
+            <select
+              id="supplierId"
+              name="supplierId"
+              value={supplierId}
+              onChange={(e) => setSupplierId(e.target.value)}
+              className={selectClass}
+            >
+              <option value="">No supplier account (paid at once)</option>
               {suppliers.map((s) => (
-                <option key={s} value={s} />
+                <option key={s.id} value={s.id}>
+                  {s.name} — {s.typeLabel}
+                </option>
               ))}
-            </datalist>
-            {error("supplierName") && <p className="text-sm text-red-600">{error("supplierName")}</p>}
+            </select>
+            {error("supplierId") && <p className="text-sm text-red-600">{error("supplierId")}</p>}
+            <p className="text-sm text-gray-500">
+              {supplierId
+                ? "This purchase is added to the supplier's khata (what you owe) and counts as money out when you pay them."
+                : "A quick cash purchase. It is not added to any khata and counts as money out today."}{" "}
+              <Link href="/suppliers/new" className="underline">
+                Supplier not in the list? Add a supplier
+              </Link>
+            </p>
           </div>
+
+          {supplierId === "" && (
+            <div className="space-y-2">
+              <Label htmlFor="supplierName">Name of the seller (optional)</Label>
+              <Input
+                id="supplierName"
+                name="supplierName"
+                defaultValue={value("supplierName")}
+                placeholder="e.g. Local shop"
+                autoComplete="off"
+                className="h-12 text-base"
+              />
+              {error("supplierName") && (
+                <p className="text-sm text-red-600">{error("supplierName")}</p>
+              )}
+            </div>
+          )}
 
           {canViewCosts && (
             <div className="space-y-2">
-              <Label htmlFor="unitCost">Cost per {unit} (Rs.)</Label>
+              <Label htmlFor="unitCost">
+                Cost per {unit} (Rs.){supplierId ? " *" : ""}
+              </Label>
               <Input
                 id="unitCost"
                 name="unitCost"
@@ -203,4 +232,3 @@ export function StockForm({
     </form>
   );
 }
-
