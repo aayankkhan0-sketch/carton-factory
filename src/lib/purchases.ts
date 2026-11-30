@@ -12,6 +12,7 @@ export type PurchaseRow = {
   totalCents: number;
   date: Date;
   createdAt: Date;
+  supplierId: string | null;
   supplierName: string | null;
   note: string | null;
   createdBy: string;
@@ -26,6 +27,7 @@ type Options = {
   query?: string;
   includeVoided?: boolean;
   take?: number;
+  supplierId?: string;
 };
 
 // Stock In entries that have a cost count as "Raw Materials" spending.
@@ -36,6 +38,7 @@ export async function getPurchases(factoryId: string, options: Options = {}): Pr
     unitCost: { not: null },
   };
   if (!options.includeVoided) where.voidedAt = null;
+  if (options.supplierId) where.supplierId = options.supplierId;
   if (options.from || options.to) {
     where.txDate = {
       ...(options.from ? { gte: options.from } : {}),
@@ -74,6 +77,7 @@ export async function getPurchases(factoryId: string, options: Options = {}): Pr
       totalCents: Math.round(quantity * unitCostCents),
       date: row.txDate,
       createdAt: row.createdAt,
+      supplierId: row.supplierId,
       supplierName: row.supplierName,
       note: row.note,
       createdBy: row.createdBy.fullName,
@@ -91,4 +95,3 @@ export async function sumPurchasesCents(
   const rows = await getPurchases(factoryId, { ...options, includeVoided: false });
   return rows.reduce((sum, row) => sum + row.totalCents, 0);
 }
-

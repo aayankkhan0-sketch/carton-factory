@@ -174,6 +174,7 @@ export async function getExpenseEntries(
       method: true,
       notes: true,
       amount: true,
+      onAccount: true,
       category: { select: { name: true } },
     },
   });
@@ -187,7 +188,7 @@ export async function getExpenseEntries(
         date: dateKey(e.expenseDate),
         category: e.category.name,
         description: e.description,
-        method: METHOD_LABELS[e.method],
+        method: e.onAccount ? "On supplier account" : METHOD_LABELS[e.method],
         detail: e.notes ?? "",
         amountCents: toCents(e.amount.toString()),
         itemId: null,
@@ -216,7 +217,7 @@ export async function getExpenseEntries(
   };
 }
 
-// ---------- Money in vs money out ----------
+// ---------- Money in vs money out (cash basis) ----------
 
 export type FlowPeriod = {
   key: string;
@@ -230,12 +231,17 @@ export type MoneyFlow = {
   inCents: number;
   expenseCents: number;
   purchaseCents: number;
+  supplierPaidCents: number;
   outCents: number;
   netCents: number;
   periods: FlowPeriod[];
   capped: boolean;
 };
 
+// Money in = customer payments received.
+// Money out = expenses paid + materials bought without a supplier account (paid at once)
+//             + payments made to suppliers. Bills and purchases on a supplier's khata
+//             count when you pay them, not when you buy.
 export async function getMoneyFlow(
   factoryId: string,
   range: DateRange,
@@ -250,11 +256,17 @@ export async function getMoneyFlow(
     take: MAX_ROWS + 1,
   });
   const expenses = await prisma.expense.findMany({
-    where: { factoryId, voidedAt: null, expenseDate: { gte: from, lte: to } },
+    where: { factoryId, voidedAt: null, onAccount: false, expenseDate: { gte: from, lte: to } },
     select: { expenseDate: true, amount: true },
     take: MAX_ROWS + 1,
   });
-  const purchases = await getPurchases(factoryId, { from, to });
+  const supplierPayments = await prisma.supplierPayment.findMany({
+    where: { factoryId, voidedAt: null, paymentDate: { gte: from, lte: to } },
+    select: { paymentDate: true, amount: true },
+    take: MAX_ROWS + 1,
+  });
+  const allPurchases = await getPurchases(factoryId, { from, to });
+  const purchases = allPurchases.filter((p) => p.supplierId === null);
 
   const map = new Map<string, FlowPeriod>();
   const periodFor = (date: string): FlowPeriod => {
@@ -270,6 +282,7 @@ export async function getMoneyFlow(
   let inCents = 0;
   let expenseCents = 0;
   let purchaseCents = 0;
+  let supplierPaidCents = 0;
 
   for (const p of payments.slice(0, MAX_ROWS)) {
     const cents = toCents(p.amount.toString());
@@ -285,22 +298,31 @@ export async function getMoneyFlow(
     purchaseCents += p.totalCents;
     periodFor(dateKey(p.date)).outCents += p.totalCents;
   }
+  for (const p of supplierPayments.slice(0, MAX_ROWS)) {
+    const cents = toCents(p.amount.toString());
+    supplierPaidCents += cents;
+    periodFor(dateKey(p.paymentDate)).outCents += cents;
+  }
 
   const periods = Array.from(map.values())
     .map((p) => ({ ...p, netCents: p.inCents - p.outCents }))
     .sort((a, b) => a.key.localeCompare(b.key));
 
-  const outCents = expenseCents + purchaseCents;
+  const outCents = expenseCents + purchaseCents + supplierPaidCents;
 
   return {
     inCents,
     expenseCents,
     purchaseCents,
+    supplierPaidCents,
     outCents,
     netCents: inCents - outCents,
     periods,
     capped:
-      payments.length > MAX_ROWS || expenses.length > MAX_ROWS || purchases.length > MAX_ROWS,
+      payments.length > MAX_ROWS ||
+      expenses.length > MAX_ROWS ||
+      supplierPayments.length > MAX_ROWS ||
+      allPurchases.length > MAX_ROWS,
   };
 }
 

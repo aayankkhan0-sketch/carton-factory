@@ -30,12 +30,13 @@ async function MoneyContent({ searchParams }: { searchParams: SearchParams }) {
       {flow.capped && <CappedWarning />}
 
       <p className="text-sm text-gray-500">
-        Money in is payments received from customers. Money out is expenses plus raw material
-        purchases (Stock In with a cost). It shows cash movement, not sales: an order that is not
-        paid yet does not count as money in.
+        This report shows cash: money in is payments received from customers, and money out is what
+        you actually paid. An order that is not paid yet is not money in. A purchase or bill on a
+        supplier&apos;s khata counts as money out when you record the payment, not when you buy.
+        (The Expenses report counts spending on the day you buy.)
       </p>
 
-      <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+      <div className="grid grid-cols-2 gap-3 lg:grid-cols-3">
         <Stat label="Money in" value={formatCents(flow.inCents)} tone="text-green-700" />
         <Stat label="Money out" value={formatCents(flow.outCents)} tone="text-red-700" />
         <Stat
@@ -43,11 +44,25 @@ async function MoneyContent({ searchParams }: { searchParams: SearchParams }) {
           value={(negative ? "−" : "") + formatCents(Math.abs(flow.netCents))}
           tone={negative ? "text-red-700" : "text-green-700"}
         />
-        <Stat
-          label="Money out: expenses / materials"
-          value={`${formatCents(flow.expenseCents)} / ${formatCents(flow.purchaseCents)}`}
-        />
       </div>
+
+      <section className="rounded-xl border bg-white p-4">
+        <h2 className="mb-3 text-lg font-bold">Where the money out went</h2>
+        <div className="space-y-2 text-base">
+          <div className="flex justify-between">
+            <span>Expenses paid</span>
+            <span className="font-semibold">{formatCents(flow.expenseCents)}</span>
+          </div>
+          <div className="flex justify-between">
+            <span>Materials bought without a supplier account</span>
+            <span className="font-semibold">{formatCents(flow.purchaseCents)}</span>
+          </div>
+          <div className="flex justify-between">
+            <span>Payments to suppliers</span>
+            <span className="font-semibold">{formatCents(flow.supplierPaidCents)}</span>
+          </div>
+        </div>
+      </section>
 
       <section className="rounded-xl border bg-white p-4">
         <div className="mb-3 flex flex-wrap items-center justify-between gap-3">
