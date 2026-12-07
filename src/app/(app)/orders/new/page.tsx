@@ -41,6 +41,13 @@ async function NewOrderContent() {
     );
   }
 
+  const manufacturers = await prisma.supplier.findMany({
+    where: { factoryId: user.factoryId, type: "MANUFACTURER", archivedAt: null },
+    orderBy: { name: "asc" },
+    select: { id: true, name: true },
+    take: 300,
+  });
+
   const canCosting = can(user.role, "orders.editCosting");
   const materials = canCosting
     ? await getMaterialOptions(user.factoryId, can(user.role, "inventory.viewCosts"))
@@ -51,6 +58,7 @@ async function NewOrderContent() {
       <OrderForm
         action={createOrder}
         customers={customers}
+        manufacturers={manufacturers}
         defaultOrderDate={todayInKarachi()}
         showCosting={canCosting}
         materials={materials}

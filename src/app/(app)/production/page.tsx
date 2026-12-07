@@ -12,6 +12,7 @@ import {
   type FlowStatus,
   type OrderStatusValue,
 } from "@/lib/orders";
+import { isReceived } from "@/lib/outsourcing";
 import { todayInKarachi, formatDate, dayDiff } from "@/lib/dates";
 import { advanceFromQueue } from "./actions";
 import { AdvanceButton } from "./advance-button";
@@ -59,6 +60,7 @@ async function QueueContent({ searchParams }: { searchParams: SearchParams }) {
     take: 300,
     include: {
       customer: { select: { name: true } },
+      manufacturer: { select: { name: true } },
       items: { orderBy: [{ boxType: "asc" }, { sizeLabel: "asc" }] },
       deliveries: {
         where: { voidedAt: null },
@@ -178,6 +180,8 @@ async function QueueContent({ searchParams }: { searchParams: SearchParams }) {
                 {group.map(({ order, totalQty, delivered, diff, overdue, urgent }) => {
                   const shownItems = order.items.slice(0, 3);
                   const moreItems = order.items.length - shownItems.length;
+                  const withFactory =
+                    !!order.manufacturer && !!order.manufacturerRate && !isReceived(order.status);
 
                   return (
                     <div
@@ -200,6 +204,11 @@ async function QueueContent({ searchParams }: { searchParams: SearchParams }) {
                           {urgent && (
                             <span className="rounded-full bg-red-600 px-2 py-1 text-xs font-bold text-white">
                               URGENT
+                            </span>
+                          )}
+                          {withFactory && order.manufacturer && (
+                            <span className="rounded-full bg-purple-100 px-2 py-1 text-xs font-bold text-purple-800">
+                              With {order.manufacturer.name}
                             </span>
                           )}
                           {order.status === "PARTIALLY_DELIVERED" && (
@@ -239,7 +248,16 @@ async function QueueContent({ searchParams }: { searchParams: SearchParams }) {
                         <p className="mt-2 line-clamp-2 text-sm text-gray-500">Note: {order.notes}</p>
                       )}
 
-                      {canMove && nextStage && (
+                      {canMove && withFactory && order.manufacturer && (
+                        <AdvanceButton
+                          action={advanceFromQueue.bind(null, order.id)}
+                          current={order.status}
+                          target="READY"
+                          label={`Received from ${order.manufacturer.name} → Ready`}
+                        />
+                      )}
+
+                      {canMove && !withFactory && nextStage && (
                         <AdvanceButton
                           action={advanceFromQueue.bind(null, order.id)}
                           current={order.status}

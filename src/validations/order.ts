@@ -8,6 +8,8 @@ export const orderFieldNames = [
   "deliveryDate",
   "priority",
   "notes",
+  "manufacturerId",
+  "manufacturerRate",
 ] as const;
 
 export type OrderFieldName = (typeof orderFieldNames)[number];
@@ -19,6 +21,8 @@ export type OrderFormState = {
   values?: Partial<Record<OrderFieldName, string>>;
   message?: string;
 };
+
+const NUMBER = /^\d+(\.\d{1,2})?$/;
 
 function isRealDate(value: string): boolean {
   const d = new Date(value + "T00:00:00.000Z");
@@ -37,13 +41,42 @@ export const orderSchema = z
     deliveryDate: dateField,
     priority: z.enum(PRIORITIES, "Choose a priority"),
     notes: z.string().trim().max(1000, "Notes are too long"),
+    manufacturerId: z.string().trim(),
+    manufacturerRate: z.string().trim(),
   })
-  .refine((d) => d.deliveryDate >= d.orderDate, {
-    message: "Delivery date cannot be before the order date",
-    path: ["deliveryDate"],
-  });
+  .superRefine((d, ctx) => {
+    if (d.deliveryDate < d.orderDate) {
+      ctx.addIssue({
+        code: "custom",
+        message: "Delivery date cannot be before the order date",
+        path: ["deliveryDate"],
+      });
+    }
 
-const NUMBER = /^\d+(\.\d{1,2})?$/;
+    // "Made by" another factory needs a valid factory and a rate per box.
+    if (d.manufacturerId !== "") {
+      if (!z.uuid().safeParse(d.manufacturerId).success) {
+        ctx.addIssue({
+          code: "custom",
+          message: "Choose a valid factory",
+          path: ["manufacturerId"],
+        });
+      }
+      if (!NUMBER.test(d.manufacturerRate)) {
+        ctx.addIssue({
+          code: "custom",
+          message: "Enter the rate per box (up to 2 decimals)",
+          path: ["manufacturerRate"],
+        });
+      } else if (Number(d.manufacturerRate) <= 0 || Number(d.manufacturerRate) > 1_000_000) {
+        ctx.addIssue({
+          code: "custom",
+          message: "Rate must be above 0 and at most Rs. 1,000,000",
+          path: ["manufacturerRate"],
+        });
+      }
+    }
+  });
 
 export const lineSchema = z.object({
   boxType: z.enum(BOX_TYPES, "Choose a box type"),

@@ -164,6 +164,8 @@ model Order {
   deliveryDate          DateTime               @map("delivery_date") @db.Date
   status                OrderStatus            @default(PENDING)
   priority              OrderPriority          @default(NORMAL)
+  manufacturerId        String?                @map("manufacturer_id") @db.Uuid
+  manufacturerRate      Decimal?               @map("manufacturer_rate") @db.Decimal(12, 2)
   notes                 String?
   createdById           String                 @map("created_by_id") @db.Uuid
   createdAt             DateTime               @default(now()) @map("created_at")
@@ -174,6 +176,8 @@ model Order {
   items                 OrderItem[]
   costLines             OrderCostLine[]
   quotation             Quotation?
+  manufacturer          Supplier?              @relation(fields: [manufacturerId], references: [id])
+  manufacturingBills    Expense[]
   records               ProductionRecord[]
   deliveries            Delivery[]
   inventoryTransactions InventoryTransaction[]
@@ -446,6 +450,7 @@ model Expense {
   notes         String?
   supplierId    String?         @map("supplier_id") @db.Uuid
   onAccount     Boolean         @default(false) @map("on_account")
+  orderId       String?         @map("order_id") @db.Uuid 
   submissionKey String?         @unique @map("submission_key") @db.Uuid
   createdById   String          @map("created_by_id") @db.Uuid
   createdAt     DateTime        @default(now()) @map("created_at")
@@ -456,11 +461,13 @@ model Expense {
   category      ExpenseCategory @relation(fields: [categoryId], references: [id])
   supplier      Supplier?       @relation(fields: [supplierId], references: [id])
   createdBy     User            @relation("ExpenseCreatedBy", fields: [createdById], references: [id])
+  order         Order?          @relation(fields: [orderId], references: [id]) 
   voidedBy      User?           @relation("ExpenseVoidedBy", fields: [voidedById], references: [id])
 
   @@index([factoryId, expenseDate])
   @@index([categoryId])
   @@index([supplierId])
+  @@index([orderId])
   @@map("expenses")
 }
 
@@ -479,6 +486,7 @@ model Supplier {
   factory      Factory                @relation(fields: [factoryId], references: [id])
   payments     SupplierPayment[]
   purchases    InventoryTransaction[]
+  manufacturedOrders Order[]
   expenses     Expense[]
 
   @@unique([factoryId, name])
@@ -510,3 +518,4 @@ model SupplierPayment {
   @@index([supplierId])
   @@map("supplier_payments")
 }
+

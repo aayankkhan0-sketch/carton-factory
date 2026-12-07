@@ -14,6 +14,7 @@ import {
   formatOrderNumber,
   type OrderStatusValue,
 } from "@/lib/orders";
+import { isReceived } from "@/lib/outsourcing";
 import { todayInKarachi, formatDate, dateKey } from "@/lib/dates";
 import { formatCents, lineTotalCents } from "@/lib/money";
 
@@ -55,6 +56,7 @@ async function OrderList({ searchParams }: { searchParams: SearchParams }) {
     const conditions: Prisma.OrderWhereInput[] = [
       { customer: { name: { contains: query, mode: "insensitive" } } },
       { customer: { companyName: { contains: query, mode: "insensitive" } } },
+      { manufacturer: { name: { contains: query, mode: "insensitive" } } },
     ];
     const numberMatch = /^(?:ord-?)?(\d{1,9})$/i.exec(query);
     if (numberMatch) {
@@ -69,6 +71,7 @@ async function OrderList({ searchParams }: { searchParams: SearchParams }) {
     take: 100,
     include: {
       customer: { select: { name: true, companyName: true } },
+      manufacturer: { select: { name: true } },
       items: { select: { quantity: true, rate: true } },
     },
   });
@@ -94,7 +97,7 @@ async function OrderList({ searchParams }: { searchParams: SearchParams }) {
         <Input
           name="q"
           defaultValue={query}
-          placeholder="Search order no. or customer"
+          placeholder="Search order no., customer or factory"
           className="h-11 min-w-0 flex-1 text-base"
         />
         <Button type="submit" className="h-11 bg-blue-600 px-5 hover:bg-blue-700">
@@ -147,6 +150,8 @@ async function OrderList({ searchParams }: { searchParams: SearchParams }) {
             );
             const overdue =
               !CLOSED_STATUSES.includes(o.status) && dateKey(o.deliveryDate) < today;
+            const withFactory =
+              !!o.manufacturer && !isReceived(o.status) && o.status !== "CANCELLED";
 
             return (
               <Link
@@ -164,7 +169,12 @@ async function OrderList({ searchParams }: { searchParams: SearchParams }) {
                   </div>
                   <div className="flex flex-col items-end gap-2">
                     <StatusBadge status={STATUS_LABELS[o.status]} />
-                    <div className="flex gap-1">
+                    <div className="flex flex-wrap justify-end gap-1">
+                      {withFactory && o.manufacturer && (
+                        <span className="rounded-full bg-purple-100 px-2 py-1 text-xs font-bold text-purple-800">
+                          With {o.manufacturer.name}
+                        </span>
+                      )}
                       {o.priority === "URGENT" && (
                         <span className="rounded-full bg-red-600 px-2 py-1 text-xs font-bold text-white">
                           URGENT
@@ -213,5 +223,3 @@ export default function OrdersPage({ searchParams }: { searchParams: SearchParam
     </div>
   );
 }
-
-

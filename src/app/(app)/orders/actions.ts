@@ -65,6 +65,25 @@ export async function createOrder(
     return { errors: { customerId: "Customer not found" }, values };
   }
 
+  // A manufacturer must be an active "Other factory" supplier of this factory.
+  if (data.manufacturerId) {
+    const manufacturer = await prisma.supplier.findFirst({
+      where: {
+        id: data.manufacturerId,
+        factoryId: user.factoryId,
+        type: "MANUFACTURER",
+        archivedAt: null,
+      },
+      select: { id: true },
+    });
+    if (!manufacturer) {
+      return {
+        errors: { manufacturerId: "Choose a factory from your suppliers list" },
+        values,
+      };
+    }
+  }
+
   // Materials picked from Inventory must belong to this factory.
   const itemIds = Array.from(
     new Set(costing.lines.map((l) => l.inventoryItemId).filter((id): id is string => !!id))
@@ -99,6 +118,8 @@ export async function createOrder(
         deliveryDate: toDateOnly(data.deliveryDate),
         priority: data.priority,
         notes: data.notes || null,
+        manufacturerId: data.manufacturerId || null,
+        manufacturerRate: data.manufacturerId ? data.manufacturerRate : null,
         createdById: user.id,
         items: {
           create: lines.map((l) => ({
@@ -142,4 +163,3 @@ export async function createOrder(
   revalidatePath("/orders");
   redirect("/orders");
 }
-

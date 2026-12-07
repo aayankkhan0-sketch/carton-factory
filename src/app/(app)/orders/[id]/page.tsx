@@ -13,6 +13,7 @@ import {
   formatOrderNumber,
   isFlowStatus,
 } from "@/lib/orders";
+import { isReceived } from "@/lib/outsourcing";
 import { todayInKarachi, formatDate, dateKey } from "@/lib/dates";
 import { formatCents, lineTotalCents, toCents } from "@/lib/money";
 import { changeOrderStatus, cancelOrder } from "../manage-actions";
@@ -43,6 +44,7 @@ async function OrderDetail({ params }: { params: Promise<{ id: string }> }) {
     include: {
       customer: { select: { id: true, name: true, companyName: true } },
       createdBy: { select: { fullName: true } },
+      manufacturer: { select: { id: true, name: true } },
       items: { orderBy: [{ boxType: "asc" }, { sizeLabel: "asc" }] },
       records: {
         orderBy: { createdAt: "desc" },
@@ -77,6 +79,11 @@ async function OrderDetail({ params }: { params: Promise<{ id: string }> }) {
   const totalQuantity = order.items.reduce((s, i) => s + i.quantity, 0);
   const totalCents = order.items.reduce((s, i) => s + lineTotalCents(i.quantity, i.rate), 0);
 
+  const outsourced = !!order.manufacturer && !!order.manufacturerRate;
+  const received = isReceived(order.status);
+  const withFactory = outsourced && !received && order.status !== "CANCELLED";
+  const manufacturerRateCents = order.manufacturerRate ? toCents(order.manufacturerRate.toString()) : 0;
+
   const deliveredByItem = new Map<string, number>();
   for (const delivery of order.deliveries) {
     if (delivery.voidedAt) continue;
@@ -106,6 +113,11 @@ async function OrderDetail({ params }: { params: Promise<{ id: string }> }) {
         <div className="mt-2 flex flex-wrap items-center gap-3">
           <h1 className="text-2xl font-bold">{formatOrderNumber(order.orderNumber)}</h1>
           <StatusBadge status={STATUS_LABELS[order.status]} />
+          {withFactory && order.manufacturer && (
+            <span className="rounded-full bg-purple-100 px-3 py-1 text-sm font-medium text-purple-800">
+              With {order.manufacturer.name}
+            </span>
+          )}
           {order.priority === "URGENT" && (
             <span className="rounded-full bg-red-600 px-2 py-1 text-xs font-bold text-white">
               URGENT
@@ -153,6 +165,7 @@ async function OrderDetail({ params }: { params: Promise<{ id: string }> }) {
             action={changeOrderStatus.bind(null, order.id)}
             current={order.status}
             canSetAny={can(user.role, "orders.setAnyStage")}
+            outsourcedTo={outsourced && order.manufacturer ? order.manufacturer.name : null}
           />
         </section>
       )}
@@ -197,6 +210,34 @@ async function OrderDetail({ params }: { params: Promise<{ id: string }> }) {
             </dd>
           </div>
         </dl>
+        <div className="mt-3">
+          <p className="text-sm text-gray-500">Made by</p>
+          {outsourced && order.manufacturer ? (
+            <div>
+              <p>
+                <Link href={`/suppliers/${order.manufacturer.id}`} className="font-semibold underline">
+                  {order.manufacturer.name}
+                </Link>{" "}
+                · {formatCents(manufacturerRateCents)} per box
+              </p>
+              <p className="text-sm text-gray-600">
+                Their bill: {totalQuantity.toLocaleString("en-US")} boxes ×{" "}
+                {formatCents(manufacturerRateCents)} ={" "}
+                <span className="font-semibold">
+                  {formatCents(totalQuantity * manufacturerRateCents)}
+                </span>
+                .{" "}
+                {order.status === "CANCELLED"
+                  ? "The order is cancelled, so there is no bill."
+                  : received
+                  ? "It has been added to their khata."
+                  : "It is added to their khata when the order is received (Ready)."}
+              </p>
+            </div>
+          ) : (
+            <p>Our factory</p>
+          )}
+        </div>
         <div className="mt-3">
           <p className="text-sm text-gray-500">Notes</p>
           <p className="whitespace-pre-line">{order.notes ?? "—"}</p>
@@ -354,4 +395,3 @@ export default function OrderDetailPage({ params }: { params: Promise<{ id: stri
     </Suspense>
   );
 }
-

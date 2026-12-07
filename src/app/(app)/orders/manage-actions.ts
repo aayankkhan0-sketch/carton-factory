@@ -9,6 +9,7 @@ import { can } from "@/lib/permissions";
 import { toDateOnly } from "@/lib/dates";
 import { formatCents, toCents } from "@/lib/money";
 import { FLOW_STATUSES, isFlowStatus, type SimpleState } from "@/lib/orders";
+import { syncManufacturingBill } from "@/lib/outsourcing";
 import {
   orderSchema,
   orderFieldNames,
@@ -23,6 +24,9 @@ const CHANGED_MESSAGE =
 function refresh(orderId: string) {
   revalidatePath("/orders");
   revalidatePath(`/orders/${orderId}`);
+  revalidatePath("/production");
+  revalidatePath("/suppliers", "layout");
+  revalidatePath("/expenses");
 }
 
 export async function changeOrderStatus(
@@ -80,6 +84,9 @@ export async function changeOrderStatus(
         changedById: user.id,
       },
     });
+
+    // If another factory makes this order, its bill follows the order's stage.
+    await syncManufacturingBill(tx, user.factoryId, orderId, user.id);
     return true;
   });
 
@@ -136,6 +143,9 @@ export async function cancelOrder(
         changedById: user.id,
       },
     });
+
+    // A cancelled order has no manufacturing bill.
+    await syncManufacturingBill(tx, user.factoryId, orderId, user.id);
     return null;
   });
 
@@ -182,7 +192,7 @@ export async function updateOrder(
   const problem = await prisma.$transaction(async (tx) => {
     const current = await tx.order.findFirst({
       where: { id: orderId, factoryId: user.factoryId },
-      select: { status: true },
+      select: { status: true, manufacturerId: true },
     });
     if (!current) return "Order not found.";
 
@@ -206,6 +216,18 @@ export async function updateOrder(
       return "This order has delivery records, so the box lines can no longer be changed. Only the notes can be edited.";
     }
 
+    // A manufacturer must be an "Other factory" supplier of this factory.
+    if (data.manufacturerId) {
+      const manufacturer = await tx.supplier.findFirst({
+        where: { id: data.manufacturerId, factoryId: user.factoryId, type: "MANUFACTURER" },
+        select: { id: true, archivedAt: true },
+      });
+      if (!manufacturer) return "Choose a factory from your suppliers list.";
+      if (manufacturer.archivedAt && manufacturer.id !== current.manufacturerId) {
+        return "That factory is archived. Restore it first, or choose another.";
+      }
+    }
+
     // The new total can never be lower than what the customer has already paid on this order.
     const paidAggregate = await tx.payment.aggregate({
       where: { orderId, factoryId: user.factoryId, voidedAt: null },
@@ -222,7 +244,7 @@ export async function updateOrder(
       )} already paid on this order. If a payment was a mistake, void it first.`;
     }
 
-    // The customer is never changed here, only dates, priority, notes and box lines.
+    // The customer is never changed here.
     await tx.order.updateMany({
       where: { id: orderId, factoryId: user.factoryId },
       data: {
@@ -230,6 +252,8 @@ export async function updateOrder(
         deliveryDate: toDateOnly(data.deliveryDate),
         priority: data.priority,
         notes: data.notes || null,
+        manufacturerId: data.manufacturerId || null,
+        manufacturerRate: data.manufacturerId ? data.manufacturerRate : null,
       },
     });
 
@@ -259,6 +283,9 @@ export async function updateOrder(
         changedById: user.id,
       },
     });
+
+    // The manufacturer, rate or number of boxes may have changed, so refresh the bill.
+    await syncManufacturingBill(tx, user.factoryId, orderId, user.id);
     return null;
   });
 
@@ -292,4 +319,3 @@ export async function updateOrderNotes(
   refresh(orderId);
   redirect(`/orders/${orderId}`);
 }
-

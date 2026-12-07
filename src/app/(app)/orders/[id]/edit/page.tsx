@@ -56,11 +56,23 @@ async function EditContent({ params }: { params: Promise<{ id: string }> }) {
     );
   }
 
+  const manufacturers = await prisma.supplier.findMany({
+    where: {
+      factoryId: user.factoryId,
+      type: "MANUFACTURER",
+      OR: [{ archivedAt: null }, ...(order.manufacturerId ? [{ id: order.manufacturerId }] : [])],
+    },
+    orderBy: { name: "asc" },
+    select: { id: true, name: true },
+    take: 300,
+  });
+
   return (
     <div className="rounded-xl border bg-white p-4 md:p-6">
       <OrderForm
         action={updateOrder.bind(null, order.id)}
         customers={[order.customer]}
+        manufacturers={manufacturers}
         lockCustomer
         submitLabel="Save Changes"
         cancelHref={backHref}
@@ -70,6 +82,8 @@ async function EditContent({ params }: { params: Promise<{ id: string }> }) {
           deliveryDate: dateKey(order.deliveryDate),
           priority: order.priority,
           notes: order.notes ?? "",
+          manufacturerId: order.manufacturerId ?? "",
+          manufacturerRate: order.manufacturerRate ? order.manufacturerRate.toString() : "",
           lines: order.items.map((i) => ({
             boxType: i.boxType,
             sizeLabel: i.sizeLabel ?? "",
@@ -116,4 +130,3 @@ export default function EditOrderPage({ params }: { params: Promise<{ id: string
     </div>
   );
 }
-

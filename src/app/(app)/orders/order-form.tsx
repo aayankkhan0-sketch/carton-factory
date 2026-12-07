@@ -12,6 +12,7 @@ import type { OrderFieldName, OrderFormState } from "@/validations/order";
 import { CostingEditor } from "./costing-editor";
 
 type Customer = { id: string; name: string; companyName: string | null };
+type Manufacturer = { id: string; name: string };
 
 export type Line = {
   boxType: string;
@@ -30,6 +31,7 @@ export type OrderFormInitial = Partial<Record<OrderFieldName, string>> & {
 type Props = {
   action: (state: OrderFormState, formData: FormData) => Promise<OrderFormState>;
   customers: Customer[];
+  manufacturers?: Manufacturer[];
   defaultOrderDate?: string;
   initial?: OrderFormInitial;
   lockCustomer?: boolean;
@@ -65,6 +67,7 @@ const textareaClass =
 export function OrderForm({
   action,
   customers,
+  manufacturers = [],
   defaultOrderDate = "",
   initial,
   lockCustomer = false,
@@ -77,6 +80,8 @@ export function OrderForm({
   const [lines, setLines] = useState<Line[]>(
     initial?.lines && initial.lines.length > 0 ? initial.lines : [newLine()]
   );
+  const [manufacturerId, setManufacturerId] = useState(initial?.manufacturerId ?? "");
+  const [manufacturerRate, setManufacturerRate] = useState(initial?.manufacturerRate ?? "");
 
   const value = (field: OrderFieldName, fallback = "") =>
     state.values?.[field] ?? initial?.[field] ?? fallback;
@@ -94,6 +99,9 @@ export function OrderForm({
     0
   );
   const lockedName = customers.find((c) => c.id === initial?.customerId)?.name ?? "";
+
+  const rateCents = /^\d+(\.\d{1,2})?$/.test(manufacturerRate) ? toCents(manufacturerRate) : 0;
+  const manufacturingBill = totalBoxes * rateCents;
 
   return (
     <form action={formAction} className="space-y-6">
@@ -174,6 +182,65 @@ export function OrderForm({
           </select>
           {error("priority") && <p className="text-sm text-red-600">{error("priority")}</p>}
         </div>
+      </div>
+
+      <div className="space-y-3 rounded-xl border p-4">
+        <h2 className="text-lg font-bold">Made by</h2>
+
+        <div className="space-y-2">
+          <Label htmlFor="manufacturerId">Who makes this order?</Label>
+          <select
+            id="manufacturerId"
+            name="manufacturerId"
+            value={manufacturerId}
+            onChange={(e) => setManufacturerId(e.target.value)}
+            className={selectClass}
+          >
+            <option value="">Our factory</option>
+            {manufacturers.map((m) => (
+              <option key={m.id} value={m.id}>
+                {m.name}
+              </option>
+            ))}
+          </select>
+          {error("manufacturerId") && (
+            <p className="text-sm text-red-600">{error("manufacturerId")}</p>
+          )}
+        </div>
+
+        {manufacturerId !== "" && (
+          <div className="space-y-2">
+            <Label htmlFor="manufacturerRate">Rate per box you pay them (Rs.) *</Label>
+            <Input
+              id="manufacturerRate"
+              name="manufacturerRate"
+              inputMode="decimal"
+              value={manufacturerRate}
+              onChange={(e) => setManufacturerRate(e.target.value)}
+              className="h-12 max-w-xs text-base"
+            />
+            {error("manufacturerRate") && (
+              <p className="text-sm text-red-600">{error("manufacturerRate")}</p>
+            )}
+            {manufacturingBill > 0 && (
+              <p className="text-base">
+                They will bill you:{" "}
+                <span className="font-bold">
+                  {totalBoxes.toLocaleString("en-US")} boxes × {formatCents(rateCents)} ={" "}
+                  {formatCents(manufacturingBill)}
+                </span>
+              </p>
+            )}
+            <p className="text-sm text-gray-500">
+              The order shows &quot;With this factory&quot; until you mark it as received (Ready).
+              Their bill is then added to their khata automatically.
+            </p>
+          </div>
+        )}
+
+        <Link href="/suppliers/new" className="text-sm text-gray-600 underline">
+          Factory not in the list? Add a supplier (type: Other factory)
+        </Link>
       </div>
 
       <div className="space-y-4">
