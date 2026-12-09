@@ -20,3 +20,12 @@ export function suggestedSellingCents(totalCostCents: number, percent: number): 
   return Math.round(totalCostCents * (1 + percent / 100));
 }
 
+// What another factory charges for making an order: boxes × rate per box, in paisa.
+export function outsourcedCostCents(
+  boxes: number,
+  rate: string | number | { toString(): string } | null | undefined
+): number {
+  if (rate === null || rate === undefined) return 0;
+  const cents = toCents(rate);
+  return Number.isFinite(cents) && cents > 0 ? boxes * cents : 0;
+}

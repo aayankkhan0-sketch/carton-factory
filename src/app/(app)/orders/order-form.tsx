@@ -103,6 +103,12 @@ export function OrderForm({
   const rateCents = /^\d+(\.\d{1,2})?$/.test(manufacturerRate) ? toCents(manufacturerRate) : 0;
   const manufacturingBill = totalBoxes * rateCents;
 
+  const manufacturerName = manufacturers.find((m) => m.id === manufacturerId)?.name ?? "";
+  const outsourced =
+    manufacturerId !== "" && manufacturingBill > 0
+      ? { label: `Outside manufacturing (${manufacturerName})`, cents: manufacturingBill }
+      : null;
+
   return (
     <form action={formAction} className="space-y-6">
       {state.message && (
@@ -363,6 +369,8 @@ export function OrderForm({
           sellingCents={grandTotal}
           totalBoxes={totalBoxes}
           errors={state.costingErrors}
+          outsourced={outsourced}
+
         />
       )}
 
@@ -403,3 +411,5 @@ export function OrderForm({
     </form>
   );
 }
+
+

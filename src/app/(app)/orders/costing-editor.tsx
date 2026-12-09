@@ -23,12 +23,16 @@ export type OtherLineState = {
   amount: string;
 };
 
+// Added automatically when another factory makes the order.
+export type OutsourcedCost = { label: string; cents: number };
+
 type Props = {
   materials: MaterialOption[];
   initialMaterials?: MaterialLineState[];
   initialOthers?: OtherLineState[];
   sellingCents: number;
   totalBoxes: number;
+  outsourced?: OutsourcedCost | null;
   errors?: string[];
 };
 
@@ -62,6 +66,7 @@ export function CostingEditor({
   initialOthers,
   sellingCents,
   totalBoxes,
+  outsourced = null,
   errors,
 }: Props) {
   const [materialLines, setMaterialLines] = useState<MaterialLineState[]>(initialMaterials ?? []);
@@ -103,7 +108,8 @@ export function CostingEditor({
 
   const materialsTotal = materialLines.reduce((sum, line) => sum + materialCents(line), 0);
   const othersTotal = otherLines.reduce((sum, line) => sum + otherCents(line), 0);
-  const totalCost = materialsTotal + othersTotal;
+  const outsourcedCents = outsourced?.cents ?? 0;
+  const totalCost = materialsTotal + othersTotal + outsourcedCents;
 
   const perBox = totalCost > 0 && totalBoxes > 0 ? Math.round(totalCost / totalBoxes) : null;
   const profit = sellingCents - totalCost;
@@ -287,6 +293,12 @@ export function CostingEditor({
           <span>Other costs</span>
           <span className="font-semibold">{formatCents(othersTotal)}</span>
         </div>
+        {outsourced && outsourcedCents > 0 && (
+          <div className="flex justify-between">
+            <span>{outsourced.label}</span>
+            <span className="font-semibold">{formatCents(outsourcedCents)}</span>
+          </div>
+        )}
         <div className="flex justify-between border-t pt-2 text-lg">
           <span className="font-bold">Total cost</span>
           <span className="font-bold">{formatCents(totalCost)}</span>
@@ -313,6 +325,12 @@ export function CostingEditor({
               {profitPercent !== null && ` (${Math.abs(profitPercent).toFixed(1)}% on cost)`}
             </span>
           </div>
+        )}
+        {outsourced && outsourcedCents > 0 && (
+          <p className="text-sm text-gray-500">
+            The outside manufacturing cost is added automatically from the &quot;Made by&quot; section
+            of the order.
+          </p>
         )}
       </div>
 

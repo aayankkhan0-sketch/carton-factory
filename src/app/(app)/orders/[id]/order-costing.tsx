@@ -3,7 +3,7 @@ import { prisma } from "@/lib/prisma";
 import { getCurrentUser } from "@/lib/auth";
 import { can } from "@/lib/permissions";
 import { formatCents, toCents } from "@/lib/money";
-import { materialCostCents } from "@/lib/costing";
+import { materialCostCents, outsourcedCostCents } from "@/lib/costing";
 
 type Props = {
   orderId: string;
@@ -21,17 +21,28 @@ export async function OrderCosting({ orderId, sellingCents, totalBoxes, cancelle
     orderBy: { position: "asc" },
   });
 
+  const order = await prisma.order.findFirst({
+    where: { id: orderId, factoryId: user.factoryId },
+    select: { manufacturerRate: true, manufacturer: { select: { name: true } } },
+  });
+
   const canEdit = can(user.role, "orders.editCosting") && !cancelled;
   const materials = lines.filter((l) => l.kind === "MATERIAL");
   const others = lines.filter((l) => l.kind === "OTHER");
+
+  // Another factory makes this order: boxes × rate per box. A cancelled order has no such cost.
+  const outsourcedCents =
+    !cancelled && order?.manufacturer ? outsourcedCostCents(totalBoxes, order.manufacturerRate) : 0;
+  const outsourcedRateCents = order?.manufacturerRate ? toCents(order.manufacturerRate.toString()) : 0;
 
   const materialsTotal = materials.reduce(
     (sum, l) => sum + materialCostCents(l.quantity.toString(), l.unitCost.toString()),
     0
   );
   const othersTotal = others.reduce((sum, l) => sum + toCents(l.unitCost.toString()), 0);
-  const totalCost = materialsTotal + othersTotal;
+  const totalCost = materialsTotal + othersTotal + outsourcedCents;
 
+  const hasAnything = lines.length > 0 || outsourcedCents > 0;
   const perBox = totalCost > 0 && totalBoxes > 0 ? Math.round(totalCost / totalBoxes) : null;
   const profit = sellingCents - totalCost;
   const profitPercent = totalCost > 0 ? (profit / totalCost) * 100 : null;
@@ -50,7 +61,7 @@ export async function OrderCosting({ orderId, sellingCents, totalBoxes, cancelle
         )}
       </div>
 
-      {lines.length === 0 ? (
+      {!hasAnything ? (
         <p className="text-gray-500">No costing added yet.</p>
       ) : (
         <div className="space-y-4">
@@ -92,6 +103,21 @@ export async function OrderCosting({ orderId, sellingCents, totalBoxes, cancelle
             </div>
           )}
 
+          {outsourcedCents > 0 && order?.manufacturer && (
+            <div>
+              <p className="mb-2 text-sm font-semibold text-gray-600">Outside manufacturing</p>
+              <div className="flex items-start justify-between gap-3">
+                <div>
+                  <p className="font-medium">{order.manufacturer.name}</p>
+                  <p className="text-sm text-gray-600">
+                    {totalBoxes.toLocaleString("en-US")} boxes × {formatCents(outsourcedRateCents)}
+                  </p>
+                </div>
+                <p className="font-semibold">{formatCents(outsourcedCents)}</p>
+              </div>
+            </div>
+          )}
+
           <div className="space-y-2 rounded-lg bg-gray-100 p-4 text-base">
             <div className="flex justify-between">
               <span>Materials</span>
@@ -101,6 +127,12 @@ export async function OrderCosting({ orderId, sellingCents, totalBoxes, cancelle
               <span>Other costs</span>
               <span className="font-semibold">{formatCents(othersTotal)}</span>
             </div>
+            {outsourcedCents > 0 && (
+              <div className="flex justify-between">
+                <span>Outside manufacturing</span>
+                <span className="font-semibold">{formatCents(outsourcedCents)}</span>
+              </div>
+            )}
             <div className="flex justify-between border-t pt-2 text-lg">
               <span className="font-bold">Total cost</span>
               <span className="font-bold">{formatCents(totalCost)}</span>

@@ -9,6 +9,7 @@ import {
   CostingEditor,
   type MaterialLineState,
   type OtherLineState,
+  type OutsourcedCost,
 } from "../../costing-editor";
 
 type Props = {
@@ -18,6 +19,7 @@ type Props = {
   initialOthers: OtherLineState[];
   sellingCents: number;
   totalBoxes: number;
+  outsourced: OutsourcedCost | null;
   backHref: string;
 };
 
@@ -28,6 +30,7 @@ export function CostingForm({
   initialOthers,
   sellingCents,
   totalBoxes,
+  outsourced,
   backHref,
 }: Props) {
   const [state, formAction, pending] = useActionState(action, {} as CostingFormState);
@@ -44,6 +47,7 @@ export function CostingForm({
         initialOthers={initialOthers}
         sellingCents={sellingCents}
         totalBoxes={totalBoxes}
+        outsourced={outsourced}
         errors={state.costingErrors}
       />
 

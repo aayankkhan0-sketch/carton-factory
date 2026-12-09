@@ -7,6 +7,7 @@ import { getCurrentUser } from "@/lib/auth";
 import { can } from "@/lib/permissions";
 import { formatOrderNumber } from "@/lib/orders";
 import { lineTotalCents } from "@/lib/money";
+import { outsourcedCostCents } from "@/lib/costing";
 import { getMaterialOptions } from "@/lib/material-options";
 import { updateOrderCosting } from "../../costing-actions";
 import { CostingForm } from "./costing-form";
@@ -30,6 +31,7 @@ async function CostingContent({ params }: { params: Promise<{ id: string }> }) {
     where: { id, factoryId: user.factoryId },
     include: {
       customer: { select: { name: true } },
+      manufacturer: { select: { name: true } },
       items: { select: { quantity: true, rate: true } },
       costLines: { orderBy: { position: "asc" } },
     },
@@ -55,6 +57,14 @@ async function CostingContent({ params }: { params: Promise<{ id: string }> }) {
 
   const sellingCents = order.items.reduce((s, i) => s + lineTotalCents(i.quantity, i.rate), 0);
   const totalBoxes = order.items.reduce((s, i) => s + i.quantity, 0);
+
+  const outsourcedCents = order.manufacturer
+    ? outsourcedCostCents(totalBoxes, order.manufacturerRate)
+    : 0;
+  const outsourced =
+    order.manufacturer && outsourcedCents > 0
+      ? { label: `Outside manufacturing (${order.manufacturer.name})`, cents: outsourcedCents }
+      : null;
 
   const initialMaterials = order.costLines
     .filter((l) => l.kind === "MATERIAL")
@@ -83,6 +93,7 @@ async function CostingContent({ params }: { params: Promise<{ id: string }> }) {
           initialOthers={initialOthers}
           sellingCents={sellingCents}
           totalBoxes={totalBoxes}
+          outsourced={outsourced}
           backHref={backHref}
         />
       </div>

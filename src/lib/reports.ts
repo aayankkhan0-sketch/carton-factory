@@ -1,6 +1,6 @@
 import { prisma } from "@/lib/prisma";
 import { todayInKarachi, toDateOnly, dateKey, dayDiff } from "@/lib/dates";
-import { lineTotalCents } from "@/lib/money";
+import { lineTotalCents, toCents } from "@/lib/money";
 import { materialCostCents } from "@/lib/costing";
 import { FLOW_STATUSES, type OrderStatusValue } from "@/lib/orders";
 
@@ -380,6 +380,8 @@ export async function getProfitRows(
       id: true,
       orderNumber: true,
       orderDate: true,
+      manufacturerId: true,
+      manufacturerRate: true,
       customer: { select: { name: true } },
       items: { select: { quantity: true, rate: true } },
       costLines: { select: { quantity: true, unitCost: true } },
@@ -388,13 +390,19 @@ export async function getProfitRows(
 
   const rows = orders.slice(0, MAX_ROWS).map((o) => {
     const sellingCents = o.items.reduce((s, i) => s + lineTotalCents(i.quantity, i.rate), 0);
-    const costCents =
-      o.costLines.length > 0
-        ? o.costLines.reduce(
-            (s, l) => s + materialCostCents(l.quantity.toString(), l.unitCost.toString()),
-            0
-          )
-        : null;
+    const boxes = o.items.reduce((s, i) => s + i.quantity, 0);
+
+    // Another factory makes this order: boxes × rate per box counts as a cost.
+    const outsourcedCents =
+      o.manufacturerId && o.manufacturerRate ? boxes * toCents(o.manufacturerRate.toString()) : 0;
+
+    const lineCostCents = o.costLines.reduce(
+      (s, l) => s + materialCostCents(l.quantity.toString(), l.unitCost.toString()),
+      0
+    );
+
+    const hasCost = o.costLines.length > 0 || outsourcedCents > 0;
+    const costCents = hasCost ? lineCostCents + outsourcedCents : null;
     const profitCents = costCents === null ? null : sellingCents - costCents;
     const percentOnCost =
       costCents !== null && costCents > 0 && profitCents !== null
@@ -415,4 +423,3 @@ export async function getProfitRows(
 
   return { rows, capped: orders.length > MAX_ROWS };
 }
-
