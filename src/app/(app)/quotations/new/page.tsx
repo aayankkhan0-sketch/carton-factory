@@ -25,6 +25,12 @@ async function NewQuotationContent() {
     select: { id: true, name: true, companyName: true },
     take: 500,
   });
+  const manufacturers = await prisma.supplier.findMany({
+    where: { factoryId: user.factoryId, type: "MANUFACTURER", archivedAt: null },
+    orderBy: { name: "asc" },
+    select: { id: true, name: true },
+    take: 300,
+  });
   const materials = await getMaterialOptions(user.factoryId, can(user.role, "inventory.viewCosts"));
 
   return (
@@ -32,6 +38,7 @@ async function NewQuotationContent() {
       <QuotationForm
         action={createQuotation}
         customers={customers}
+        manufacturers={manufacturers}
         materials={materials}
         defaultDate={todayInKarachi()}
         submitLabel="Save Quotation"

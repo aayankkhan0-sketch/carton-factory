@@ -6,7 +6,7 @@ import { prisma } from "@/lib/prisma";
 import { getCurrentUser } from "@/lib/auth";
 import { can } from "@/lib/permissions";
 import { todayInKarachi } from "@/lib/dates";
-import { formatCents, lineTotalCents } from "@/lib/money";
+import { formatCents, lineTotalCents, toCents } from "@/lib/money";
 import { formatQuoteNumber } from "@/lib/quotations";
 import { confirmQuotation } from "../../actions";
 import { ConfirmForm } from "./confirm-form";
@@ -28,7 +28,10 @@ async function ConfirmContent({ params }: { params: Promise<{ id: string }> }) {
 
   const quote = await prisma.quotation.findFirst({
     where: { id, factoryId: user.factoryId },
-    include: { items: { select: { quantity: true, rate: true } } },
+    include: {
+      items: { select: { quantity: true, rate: true } },
+      manufacturer: { select: { name: true } },
+    },
   });
   if (!quote) notFound();
 
@@ -68,6 +71,15 @@ async function ConfirmContent({ params }: { params: Promise<{ id: string }> }) {
         <span className="font-bold">{formatCents(totalCents)}</span>
         <br />
         The boxes, rates and costing are copied into the new order.
+        {quote.manufacturer && quote.manufacturerRate && (
+          <>
+            <br />
+            The order will be made by{" "}
+            <span className="font-semibold">{quote.manufacturer.name}</span> at{" "}
+            {formatCents(toCents(quote.manufacturerRate.toString()))} per box. It shows &quot;With{" "}
+            {quote.manufacturer.name}&quot; until you mark it received.
+          </>
+        )}
       </p>
       <div className="rounded-xl border bg-white p-4 md:p-6">
         <ConfirmForm
@@ -97,4 +109,3 @@ export default function ConfirmQuotationPage({ params }: { params: Promise<{ id:
     </div>
   );
 }
-

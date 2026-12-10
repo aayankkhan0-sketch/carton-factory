@@ -59,6 +59,16 @@ async function EditContent({ params }: { params: Promise<{ id: string }> }) {
     select: { id: true, name: true, companyName: true },
     take: 500,
   });
+  const manufacturers = await prisma.supplier.findMany({
+    where: {
+      factoryId: user.factoryId,
+      type: "MANUFACTURER",
+      OR: [{ archivedAt: null }, ...(quote.manufacturerId ? [{ id: quote.manufacturerId }] : [])],
+    },
+    orderBy: { name: "asc" },
+    select: { id: true, name: true },
+    take: 300,
+  });
   const materials = await getMaterialOptions(user.factoryId, can(user.role, "inventory.viewCosts"));
 
   return (
@@ -66,6 +76,7 @@ async function EditContent({ params }: { params: Promise<{ id: string }> }) {
       <QuotationForm
         action={updateQuotation.bind(null, quote.id)}
         customers={customers}
+        manufacturers={manufacturers}
         materials={materials}
         defaultDate={todayInKarachi()}
         submitLabel="Save Changes"
@@ -75,6 +86,8 @@ async function EditContent({ params }: { params: Promise<{ id: string }> }) {
           customerName: quote.customerName ?? "",
           quoteDate: dateKey(quote.quoteDate),
           notes: quote.notes ?? "",
+          manufacturerId: quote.manufacturerId ?? "",
+          manufacturerRate: quote.manufacturerRate ? quote.manufacturerRate.toString() : "",
           lines: quote.items.map((i) => ({
             boxType: i.boxType,
             sizeLabel: i.sizeLabel ?? "",

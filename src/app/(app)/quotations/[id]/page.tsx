@@ -9,6 +9,7 @@ import { QuoteBadge } from "@/components/quote-badge";
 import { CostingSummary } from "@/components/costing-summary";
 import { formatQuoteNumber } from "@/lib/quotations";
 import { formatOrderNumber } from "@/lib/orders";
+import { outsourcedCostCents } from "@/lib/costing";
 import { formatDate } from "@/lib/dates";
 import { formatCents, lineTotalCents, toCents } from "@/lib/money";
 import { discardQuotation } from "../actions";
@@ -35,6 +36,7 @@ async function QuotationDetail({ params }: { params: Promise<{ id: string }> }) 
       customer: { select: { id: true, name: true, companyName: true } },
       createdBy: { select: { fullName: true } },
       confirmedOrder: { select: { id: true, orderNumber: true } },
+      manufacturer: { select: { id: true, name: true } },
       items: { orderBy: [{ boxType: "asc" }, { sizeLabel: "asc" }] },
       costLines: { orderBy: { position: "asc" } },
     },
@@ -44,6 +46,11 @@ async function QuotationDetail({ params }: { params: Promise<{ id: string }> }) 
   const isOpen = quote.status === "OPEN";
   const totalQuantity = quote.items.reduce((s, i) => s + i.quantity, 0);
   const totalCents = quote.items.reduce((s, i) => s + lineTotalCents(i.quantity, i.rate), 0);
+
+  const manufacturerRateCents = quote.manufacturerRate ? toCents(quote.manufacturerRate.toString()) : 0;
+  const outsourcedCents = quote.manufacturer
+    ? outsourcedCostCents(totalQuantity, quote.manufacturerRate)
+    : 0;
 
   return (
     <div className="space-y-6">
@@ -135,6 +142,20 @@ async function QuotationDetail({ params }: { params: Promise<{ id: string }> }) 
           </div>
         </dl>
         <div className="mt-3">
+          <p className="text-sm text-gray-500">Made by</p>
+          {quote.manufacturer ? (
+            <p>
+              <Link href={`/suppliers/${quote.manufacturer.id}`} className="font-semibold underline">
+                {quote.manufacturer.name}
+              </Link>{" "}
+              · {formatCents(manufacturerRateCents)} per box (
+              {formatCents(outsourcedCents)} for {totalQuantity.toLocaleString("en-US")} boxes)
+            </p>
+          ) : (
+            <p>Our factory</p>
+          )}
+        </div>
+        <div className="mt-3">
           <p className="text-sm text-gray-500">Notes</p>
           <p className="whitespace-pre-line">{quote.notes ?? "—"}</p>
         </div>
@@ -180,6 +201,16 @@ async function QuotationDetail({ params }: { params: Promise<{ id: string }> }) 
           }))}
           sellingCents={totalCents}
           totalBoxes={totalQuantity}
+          extra={
+            quote.manufacturer && outsourcedCents > 0
+              ? {
+                  label: `${quote.manufacturer.name} (${totalQuantity.toLocaleString(
+                    "en-US"
+                  )} boxes × ${formatCents(manufacturerRateCents)})`,
+                  cents: outsourcedCents,
+                }
+              : null
+          }
         />
       </section>
     </div>

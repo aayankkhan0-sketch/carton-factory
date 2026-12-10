@@ -45,6 +45,24 @@ async function materialsBelong(factoryId: string, lines: CostLineInput[]): Promi
   return found.length === ids.length;
 }
 
+// A manufacturer must be an "Other factory" supplier of this factory.
+// An archived factory is only accepted if the quotation already used it.
+async function manufacturerProblem(
+  factoryId: string,
+  manufacturerId: string,
+  currentManufacturerId: string | null
+): Promise<string | null> {
+  const manufacturer = await prisma.supplier.findFirst({
+    where: { id: manufacturerId, factoryId, type: "MANUFACTURER" },
+    select: { id: true, archivedAt: true },
+  });
+  if (!manufacturer) return "Choose a factory from your suppliers list";
+  if (manufacturer.archivedAt && manufacturer.id !== currentManufacturerId) {
+    return "That factory is archived. Restore it first, or choose another";
+  }
+  return null;
+}
+
 function refresh(id?: string) {
   revalidatePath("/quotations");
   if (id) revalidatePath(`/quotations/${id}`);
@@ -90,6 +108,11 @@ export async function createQuotation(
     if (!customer) return { errors: { customerId: "Customer not found" }, values };
   }
 
+  if (data.manufacturerId) {
+    const problem = await manufacturerProblem(user.factoryId, data.manufacturerId, null);
+    if (problem) return { errors: { manufacturerId: problem }, values };
+  }
+
   if (!(await materialsBelong(user.factoryId, costing.lines))) {
     return {
       costingErrors: ["A selected material was not found. Please reload the page and try again."],
@@ -112,6 +135,8 @@ export async function createQuotation(
         customerName: data.customerId ? null : data.customerName || null,
         quoteDate: toDateOnly(data.quoteDate),
         notes: data.notes || null,
+        manufacturerId: data.manufacturerId || null,
+        manufacturerRate: data.manufacturerId ? data.manufacturerRate : null,
         createdById: user.id,
         items: {
           create: lines.map((l) => ({
@@ -191,6 +216,19 @@ export async function updateQuotation(
     if (!customer) return { errors: { customerId: "Customer not found" }, values };
   }
 
+  if (data.manufacturerId) {
+    const existing = await prisma.quotation.findFirst({
+      where: { id: quotationId, factoryId: user.factoryId },
+      select: { manufacturerId: true },
+    });
+    const problem = await manufacturerProblem(
+      user.factoryId,
+      data.manufacturerId,
+      existing?.manufacturerId ?? null
+    );
+    if (problem) return { errors: { manufacturerId: problem }, values };
+  }
+
   if (!(await materialsBelong(user.factoryId, costing.lines))) {
     return {
       costingErrors: ["A selected material was not found. Please reload the page and try again."],
@@ -207,6 +245,8 @@ export async function updateQuotation(
         customerName: data.customerId ? null : data.customerName || null,
         quoteDate: toDateOnly(data.quoteDate),
         notes: data.notes || null,
+        manufacturerId: data.manufacturerId || null,
+        manufacturerRate: data.manufacturerId ? data.manufacturerRate : null,
       },
     });
     if (updated.count === 0) {
@@ -348,6 +388,9 @@ export async function confirmQuotation(
           deliveryDate: toDateOnly(data.deliveryDate),
           priority: data.priority,
           notes: data.notes || null,
+          // The other factory (if any) and its rate come from the quotation.
+          manufacturerId: quote.manufacturerId,
+          manufacturerRate: quote.manufacturerRate,
           createdById: user.id,
           items: {
             create: quote.items.map((i) => ({

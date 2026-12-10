@@ -17,6 +17,7 @@ import {
 import type { Line } from "../orders/order-form";
 
 type Customer = { id: string; name: string; companyName: string | null };
+type Manufacturer = { id: string; name: string };
 
 export type QuotationInitial = Partial<Record<QuotationFieldName, string>> & {
   lines?: Line[];
@@ -27,6 +28,7 @@ export type QuotationInitial = Partial<Record<QuotationFieldName, string>> & {
 type Props = {
   action: (state: QuotationFormState, formData: FormData) => Promise<QuotationFormState>;
   customers: Customer[];
+  manufacturers: Manufacturer[];
   materials: MaterialOption[];
   defaultDate: string;
   initial?: QuotationInitial;
@@ -60,6 +62,7 @@ const textareaClass =
 export function QuotationForm({
   action,
   customers,
+  manufacturers,
   materials,
   defaultDate,
   initial,
@@ -71,6 +74,8 @@ export function QuotationForm({
     initial?.lines && initial.lines.length > 0 ? initial.lines : [newLine()]
   );
   const [customerId, setCustomerId] = useState(initial?.customerId ?? "");
+  const [manufacturerId, setManufacturerId] = useState(initial?.manufacturerId ?? "");
+  const [manufacturerRate, setManufacturerRate] = useState(initial?.manufacturerRate ?? "");
 
   const value = (field: QuotationFieldName, fallback = "") =>
     state.values?.[field] ?? initial?.[field] ?? fallback;
@@ -87,6 +92,14 @@ export function QuotationForm({
     (sum, line) => sum + (/^\d+$/.test(line.quantity) ? Number(line.quantity) : 0),
     0
   );
+
+  const rateCents = /^\d+(\.\d{1,2})?$/.test(manufacturerRate) ? toCents(manufacturerRate) : 0;
+  const manufacturingCost = totalBoxes * rateCents;
+  const manufacturerName = manufacturers.find((m) => m.id === manufacturerId)?.name ?? "";
+  const outsourced =
+    manufacturerId !== "" && manufacturingCost > 0
+      ? { label: `Outside manufacturing (${manufacturerName})`, cents: manufacturingCost }
+      : null;
 
   return (
     <form action={formAction} className="space-y-6">
@@ -142,6 +155,65 @@ export function QuotationForm({
           required
         />
         {error("quoteDate") && <p className="text-sm text-red-600">{error("quoteDate")}</p>}
+      </div>
+
+      <div className="space-y-3 rounded-xl border p-4">
+        <h2 className="text-lg font-bold">Made by</h2>
+
+        <div className="space-y-2">
+          <Label htmlFor="manufacturerId">Who would make this order?</Label>
+          <select
+            id="manufacturerId"
+            name="manufacturerId"
+            value={manufacturerId}
+            onChange={(e) => setManufacturerId(e.target.value)}
+            className={selectClass}
+          >
+            <option value="">Our factory</option>
+            {manufacturers.map((m) => (
+              <option key={m.id} value={m.id}>
+                {m.name}
+              </option>
+            ))}
+          </select>
+          {error("manufacturerId") && (
+            <p className="text-sm text-red-600">{error("manufacturerId")}</p>
+          )}
+        </div>
+
+        {manufacturerId !== "" && (
+          <div className="space-y-2">
+            <Label htmlFor="manufacturerRate">Rate per box you would pay them (Rs.) *</Label>
+            <Input
+              id="manufacturerRate"
+              name="manufacturerRate"
+              inputMode="decimal"
+              value={manufacturerRate}
+              onChange={(e) => setManufacturerRate(e.target.value)}
+              className="h-12 max-w-xs text-base"
+            />
+            {error("manufacturerRate") && (
+              <p className="text-sm text-red-600">{error("manufacturerRate")}</p>
+            )}
+            {manufacturingCost > 0 && (
+              <p className="text-base">
+                Their charge:{" "}
+                <span className="font-bold">
+                  {totalBoxes.toLocaleString("en-US")} boxes × {formatCents(rateCents)} ={" "}
+                  {formatCents(manufacturingCost)}
+                </span>
+              </p>
+            )}
+            <p className="text-sm text-gray-500">
+              This cost is included in the costing and profit below. When you confirm the
+              quotation, the new order is made by this factory at this rate.
+            </p>
+          </div>
+        )}
+
+        <Link href="/suppliers/new" className="text-sm text-gray-600 underline">
+          Factory not in the list? Add a supplier (type: Other factory)
+        </Link>
       </div>
 
       <div className="space-y-4">
@@ -264,6 +336,7 @@ export function QuotationForm({
         initialOthers={initial?.otherLines}
         sellingCents={grandTotal}
         totalBoxes={totalBoxes}
+        outsourced={outsourced}
         errors={state.costingErrors}
       />
 
@@ -304,4 +377,3 @@ export function QuotationForm({
     </form>
   );
 }
-

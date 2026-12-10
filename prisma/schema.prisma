@@ -235,6 +235,8 @@ model Quotation {
   customerId       String?             @map("customer_id") @db.Uuid
   customerName     String?             @map("customer_name")
   quoteDate        DateTime            @map("quote_date") @db.Date
+  manufacturerId   String?             @map("manufacturer_id") @db.Uuid
+  manufacturerRate Decimal?            @map("manufacturer_rate") @db.Decimal(12, 2)
   status           QuotationStatus     @default(OPEN)
   notes            String?
   confirmedOrderId String?             @unique @map("confirmed_order_id") @db.Uuid
@@ -247,6 +249,7 @@ model Quotation {
   customer         Customer?           @relation(fields: [customerId], references: [id])
   createdBy        User                @relation(fields: [createdById], references: [id])
   confirmedOrder   Order?              @relation(fields: [confirmedOrderId], references: [id])
+    manufacturer     Supplier?           @relation(fields: [manufacturerId], references: [id])
   items            QuotationItem[]
   costLines        QuotationCostLine[]
 
@@ -487,12 +490,14 @@ model Supplier {
   payments     SupplierPayment[]
   purchases    InventoryTransaction[]
   manufacturedOrders Order[]
+  manufacturedQuotations Quotation[]
   expenses     Expense[]
 
   @@unique([factoryId, name])
   @@index([factoryId, type])
   @@map("suppliers")
 }
+
 
 model SupplierPayment {
   id            String        @id @default(uuid()) @db.Uuid
@@ -518,4 +523,5 @@ model SupplierPayment {
   @@index([supplierId])
   @@map("supplier_payments")
 }
+
 

@@ -14,10 +14,15 @@ type Props = {
   lines: CostingLine[];
   sellingCents: number;
   totalBoxes: number;
+  extra?: { label: string; cents: number } | null;
 };
 
-export function CostingSummary({ lines, sellingCents, totalBoxes }: Props) {
-  if (lines.length === 0) return <p className="text-gray-500">No costing added.</p>;
+export function CostingSummary({ lines, sellingCents, totalBoxes, extra = null }: Props) {
+  const extraCents = extra?.cents ?? 0;
+
+  if (lines.length === 0 && extraCents === 0) {
+    return <p className="text-gray-500">No costing added.</p>;
+  }
 
   const materials = lines.filter((l) => l.kind === "MATERIAL");
   const others = lines.filter((l) => l.kind === "OTHER");
@@ -27,7 +32,7 @@ export function CostingSummary({ lines, sellingCents, totalBoxes }: Props) {
     0
   );
   const othersTotal = others.reduce((sum, l) => sum + toCents(l.unitCost), 0);
-  const totalCost = materialsTotal + othersTotal;
+  const totalCost = materialsTotal + othersTotal + extraCents;
 
   const perBox = totalCost > 0 && totalBoxes > 0 ? Math.round(totalCost / totalBoxes) : null;
   const profit = sellingCents - totalCost;
@@ -71,6 +76,16 @@ export function CostingSummary({ lines, sellingCents, totalBoxes }: Props) {
         </div>
       )}
 
+      {extra && extraCents > 0 && (
+        <div>
+          <p className="mb-2 text-sm font-semibold text-gray-600">Outside manufacturing</p>
+          <div className="flex items-start justify-between gap-3">
+            <p className="font-medium">{extra.label}</p>
+            <p className="font-semibold">{formatCents(extraCents)}</p>
+          </div>
+        </div>
+      )}
+
       <div className="space-y-2 rounded-lg bg-gray-100 p-4 text-base">
         <div className="flex justify-between">
           <span>Materials</span>
@@ -80,6 +95,12 @@ export function CostingSummary({ lines, sellingCents, totalBoxes }: Props) {
           <span>Other costs</span>
           <span className="font-semibold">{formatCents(othersTotal)}</span>
         </div>
+        {extraCents > 0 && (
+          <div className="flex justify-between">
+            <span>Outside manufacturing</span>
+            <span className="font-semibold">{formatCents(extraCents)}</span>
+          </div>
+        )}
         <div className="flex justify-between border-t pt-2 text-lg">
           <span className="font-bold">Total cost</span>
           <span className="font-bold">{formatCents(totalCost)}</span>
@@ -111,4 +132,3 @@ export function CostingSummary({ lines, sellingCents, totalBoxes }: Props) {
     </div>
   );
 }
-
