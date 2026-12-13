@@ -84,6 +84,7 @@ model Factory {
   allowNegativeStock    Boolean                @default(false) @map("allow_negative_stock")
   nextOrderNumber       Int                    @default(1) @map("next_order_number")
   nextQuotationNumber   Int                    @default(1) @map("next_quotation_number")
+  nextRollNumber        Int                    @default(1) @map("next_roll_number")
   createdAt             DateTime               @default(now()) @map("created_at")
   users                 User[]
   customers             Customer[]
@@ -103,6 +104,8 @@ model Factory {
   expenses              Expense[]
   suppliers             Supplier[]
   supplierPayments      SupplierPayment[]
+  rolls                 Roll[]
+  rollUsages            RollUsage[]
 
   @@map("factories")
 }
@@ -365,9 +368,11 @@ model InventoryItem {
   transactions       InventoryTransaction[]
   costLines          OrderCostLine[]
   quotationCostLines QuotationCostLine[]
+  
 
   @@unique([factoryId, name])
   @@index([factoryId, category])
+  rolls              Roll[]
   @@map("inventory_items")
 }
 
@@ -394,10 +399,12 @@ model InventoryTransaction {
   supplier       Supplier?       @relation(fields: [supplierId], references: [id])
   createdBy      User            @relation("InventoryCreatedBy", fields: [createdById], references: [id])
   voidedBy       User?           @relation("InventoryVoidedBy", fields: [voidedById], references: [id])
-
+    
   @@index([itemId, createdAt])
   @@index([factoryId, txDate])
   @@index([supplierId])
+  roll           Roll?
+  rollUsage      RollUsage?
   @@map("inventory_transactions")
 }
 
@@ -522,6 +529,44 @@ model SupplierPayment {
   @@index([factoryId, paymentDate])
   @@index([supplierId])
   @@map("supplier_payments")
+}
+
+
+model Roll {
+  id            String               @id @default(uuid()) @db.Uuid
+  factoryId     String               @map("factory_id") @db.Uuid
+  rollNumber    Int                  @map("roll_number")
+  itemId        String               @map("item_id") @db.Uuid
+  stockInId     String               @unique @map("stock_in_id") @db.Uuid
+  millName      String?              @map("mill_name")
+  millRollNo    String?              @map("mill_roll_no")
+  quality       String?
+  widthInches   Decimal              @map("width_inches") @db.Decimal(8, 2)
+  submissionKey String?              @unique @map("submission_key") @db.Uuid
+  createdAt     DateTime             @default(now()) @map("created_at")
+  factory       Factory              @relation(fields: [factoryId], references: [id])
+  item          InventoryItem        @relation(fields: [itemId], references: [id])
+  stockIn       InventoryTransaction @relation(fields: [stockInId], references: [id])
+  usages        RollUsage[]
+
+  @@unique([factoryId, rollNumber])
+  @@index([itemId])
+  @@map("rolls")
+}
+
+model RollUsage {
+  id            String               @id @default(uuid()) @db.Uuid
+  factoryId     String               @map("factory_id") @db.Uuid
+  rollId        String               @map("roll_id") @db.Uuid
+  transactionId String               @unique @map("transaction_id") @db.Uuid
+  submissionKey String?              @unique @map("submission_key") @db.Uuid
+  createdAt     DateTime             @default(now()) @map("created_at")
+  factory       Factory              @relation(fields: [factoryId], references: [id])
+  roll          Roll                 @relation(fields: [rollId], references: [id])
+  transaction   InventoryTransaction @relation(fields: [transactionId], references: [id])
+
+  @@index([rollId])
+  @@map("roll_usages")
 }
 
 

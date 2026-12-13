@@ -84,3 +84,5 @@ export default function BillPage({ params }: { params: Promise<{ id: string }> }
     </div>
   );
 }
+
+
