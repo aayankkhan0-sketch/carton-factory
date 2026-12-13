@@ -149,3 +149,12 @@ body {
 }
 
 
+@media print {
+  @page {
+    size: A4;
+    margin: 12mm;
+  }
+  main {
+    padding: 0 !important;
+  }
+}

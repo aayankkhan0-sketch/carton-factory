@@ -4,6 +4,7 @@ import {
   Calculator,
   ClipboardList,
   Factory,
+  ClipboardCheck,
   Boxes,
   Disc,
   Truck,
@@ -27,6 +28,7 @@ export const navItems: NavItem[] = [
   { label: "Quotations", href: "/quotations", icon: Calculator },
   { label: "Orders", href: "/orders", icon: ClipboardList, mobilePrimary: true },
   { label: "Production", href: "/production", icon: Factory, mobilePrimary: true },
+  { label: "Challans", href: "/challans", icon: ClipboardCheck },
   { label: "Inventory", href: "/inventory", icon: Boxes, mobilePrimary: true },
   { label: "Rolls", href: "/rolls", icon: Disc },
   { label: "Suppliers", href: "/suppliers", icon: Truck },
@@ -39,5 +41,4 @@ export const navItems: NavItem[] = [
 export function isActive(pathname: string, href: string): boolean {
   if (href === "/") return pathname === "/";
   return pathname === href || pathname.startsWith(href + "/");
-} 
-
+}

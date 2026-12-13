@@ -19,17 +19,32 @@ export type DeliveryRow = {
 type Props = {
   action: (state: SimpleState, formData: FormData) => Promise<SimpleState>;
   rows: DeliveryRow[];
+  drivers: { id: string; name: string }[];
   defaultDate: string;
   minDate: string;
   maxDate: string;
   backHref: string;
 };
 
-export function DeliveryForm({ action, rows, defaultDate, minDate, maxDate, backHref }: Props) {
+const selectClass =
+  "h-12 w-full rounded-md border border-input bg-transparent px-3 text-base outline-none focus-visible:ring-2 focus-visible:ring-blue-600";
+
+export function DeliveryForm({
+  action,
+  rows,
+  drivers,
+  defaultDate,
+  minDate,
+  maxDate,
+  backHref,
+}: Props) {
   const [state, formAction, pending] = useActionState(action, {} as SimpleState);
   const [quantities, setQuantities] = useState<Record<string, string>>({});
   const [date, setDate] = useState(defaultDate);
   const [notes, setNotes] = useState("");
+  const [driverId, setDriverId] = useState("");
+  const [vehicle, setVehicle] = useState("");
+  const [freight, setFreight] = useState("");
 
   const total = rows.reduce((sum, row) => {
     const raw = quantities[row.id] ?? "";
@@ -107,6 +122,63 @@ export function DeliveryForm({ action, rows, defaultDate, minDate, maxDate, back
         ))}
       </div>
 
+      <div className="space-y-4 rounded-xl border p-4">
+        <h2 className="text-lg font-bold">Transport (optional)</h2>
+
+        <div className="space-y-2">
+          <Label htmlFor="driverId">Driver</Label>
+          <select
+            id="driverId"
+            name="driverId"
+            value={driverId}
+            onChange={(e) => setDriverId(e.target.value)}
+            className={selectClass}
+          >
+            <option value="">No driver recorded</option>
+            {drivers.map((d) => (
+              <option key={d.id} value={d.id}>
+                {d.name}
+              </option>
+            ))}
+          </select>
+          <p className="text-sm text-gray-500">
+            <Link href="/suppliers/new" className="underline">
+              Driver not in the list? Add a supplier (type: Driver / transporter)
+            </Link>
+          </p>
+        </div>
+
+        <div className="grid gap-4 sm:grid-cols-2">
+          <div className="space-y-2">
+            <Label htmlFor="vehicleNumber">Vehicle number</Label>
+            <Input
+              id="vehicleNumber"
+              name="vehicleNumber"
+              value={vehicle}
+              onChange={(e) => setVehicle(e.target.value)}
+              placeholder="e.g. LEA-1234"
+              maxLength={20}
+              className="h-12 text-base"
+            />
+          </div>
+          <div className="space-y-2">
+            <Label htmlFor="freight">Freight you pay for this trip (Rs.)</Label>
+            <Input
+              id="freight"
+              name="freight"
+              value={freight}
+              onChange={(e) => setFreight(e.target.value)}
+              inputMode="decimal"
+              className="h-12 text-base"
+            />
+          </div>
+        </div>
+        <p className="text-sm text-gray-500">
+          The freight is added to the driver&apos;s khata as a bill. The vehicle number and driver
+          are printed on the challan.
+        </p>
+      </div>
+
       <div className="space-y-2">
         <Label htmlFor="notes">Notes (optional)</Label>
         <textarea
@@ -115,7 +187,7 @@ export function DeliveryForm({ action, rows, defaultDate, minDate, maxDate, back
           rows={3}
           value={notes}
           onChange={(e) => setNotes(e.target.value)}
-          placeholder="e.g. Sent with truck / driver name"
+          placeholder="e.g. Delivered to the warehouse gate"
           className="w-full rounded-md border border-input bg-transparent px-3 py-2 text-base outline-none focus-visible:ring-2 focus-visible:ring-blue-600"
         />
       </div>
@@ -139,4 +211,3 @@ export function DeliveryForm({ action, rows, defaultDate, minDate, maxDate, back
     </form>
   );
 }
-

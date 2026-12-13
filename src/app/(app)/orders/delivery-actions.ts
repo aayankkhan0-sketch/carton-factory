@@ -7,6 +7,7 @@ import { prisma } from "@/lib/prisma";
 import { getCurrentUser } from "@/lib/auth";
 import { can } from "@/lib/permissions";
 import { dateKey, toDateOnly, todayInKarachi } from "@/lib/dates";
+import { parseTransport, syncFreightBill } from "@/lib/challans";
 import type { SimpleState } from "@/lib/orders";
 
 const CHANGED_MESSAGE =
@@ -16,6 +17,10 @@ function refresh(orderId: string) {
   revalidatePath("/orders");
   revalidatePath(`/orders/${orderId}`);
   revalidatePath(`/orders/${orderId}/deliver`);
+  revalidatePath("/production");
+  revalidatePath("/challans", "layout");
+  revalidatePath("/suppliers", "layout");
+  revalidatePath("/expenses");
 }
 
 function isRealDate(value: string): boolean {
@@ -45,114 +50,151 @@ export async function recordDelivery(
   }
   if (notes.length > 500) return { error: "Notes are too long (500 letters maximum)." };
 
-  const result = await prisma.$transaction(async (tx): Promise<SimpleState> => {
-    const order = await tx.order.findFirst({
-      where: { id: orderId, factoryId: user.factoryId },
-      select: {
-        status: true,
-        orderDate: true,
-        items: { select: { id: true, quantity: true, boxType: true, sizeLabel: true } },
-      },
-    });
-    if (!order) return { error: "Order not found." };
+  const transport = parseTransport({
+    driverId: String(formData.get("driverId") ?? ""),
+    vehicleNumber: String(formData.get("vehicleNumber") ?? ""),
+    freight: String(formData.get("freight") ?? ""),
+  });
+  if (!transport.data) return { error: transport.error ?? "Check the transport details." };
+  const { driverId, vehicleNumber, freight } = transport.data;
 
-    if (order.status !== "READY" && order.status !== "PARTIALLY_DELIVERED") {
-      return {
-        error:
-          "Deliveries can only be recorded for orders that are Ready or Partially Delivered.",
-      };
-    }
-    if (deliveryDate < dateKey(order.orderDate)) {
-      return { error: "The delivery date cannot be before the order date." };
-    }
+  const result = await prisma.$transaction(
+    async (tx): Promise<SimpleState & { deliveryId?: string }> => {
+      const order = await tx.order.findFirst({
+        where: { id: orderId, factoryId: user.factoryId },
+        select: {
+          status: true,
+          orderDate: true,
+          items: { select: { id: true, quantity: true, boxType: true, sizeLabel: true } },
+        },
+      });
+      if (!order) return { error: "Order not found." };
 
-    // Lock this order's row. A second person recording at the same moment waits here,
-    // so two people can never deliver the same boxes twice.
-    const locked = await tx.order.updateMany({
-      where: { id: orderId, factoryId: user.factoryId, status: order.status },
-      data: { status: order.status },
-    });
-    if (locked.count === 0) return { error: CHANGED_MESSAGE };
-
-    const already = await tx.deliveryItem.findMany({
-      where: { delivery: { orderId, voidedAt: null } },
-      select: { orderItemId: true, quantity: true },
-    });
-    const deliveredMap = new Map<string, number>();
-    for (const row of already) {
-      deliveredMap.set(row.orderItemId, (deliveredMap.get(row.orderItemId) ?? 0) + row.quantity);
-    }
-
-    const entries: { orderItemId: string; quantity: number }[] = [];
-    for (const item of order.items) {
-      const raw = String(formData.get(`qty_${item.id}`) ?? "").trim();
-      if (raw === "") continue;
-      if (!/^\d{1,9}$/.test(raw)) return { error: "Quantities must be whole numbers." };
-
-      const quantity = Number(raw);
-      if (quantity === 0) continue;
-
-      const remaining = item.quantity - (deliveredMap.get(item.id) ?? 0);
-      if (quantity > remaining) {
-        const label = item.sizeLabel ? `${item.boxType} (${item.sizeLabel})` : item.boxType;
+      if (order.status !== "READY" && order.status !== "PARTIALLY_DELIVERED") {
         return {
-          error: `${label}: you can deliver at most ${remaining.toLocaleString("en-US")} more boxes.`,
+          error:
+            "Deliveries can only be recorded for orders that are Ready or Partially Delivered.",
         };
       }
-      entries.push({ orderItemId: item.id, quantity });
-    }
+      if (deliveryDate < dateKey(order.orderDate)) {
+        return { error: "The delivery date cannot be before the order date." };
+      }
 
-    if (entries.length === 0) {
-      return { error: "Enter a quantity for at least one box type." };
-    }
+      if (driverId) {
+        const driver = await tx.supplier.findFirst({
+          where: { id: driverId, factoryId: user.factoryId, type: "DRIVER", archivedAt: null },
+          select: { id: true },
+        });
+        if (!driver) {
+          return {
+            error:
+              "Choose a driver from your suppliers list (supplier type: Driver / transporter).",
+          };
+        }
+      }
 
-    await tx.delivery.create({
-      data: {
-        factoryId: user.factoryId,
-        orderId,
-        deliveryDate: toDateOnly(deliveryDate),
-        notes: notes || null,
-        createdById: user.id,
-        items: {
-          create: entries.map((e) => ({
-            factoryId: user.factoryId,
-            orderItemId: e.orderItemId,
-            quantity: e.quantity,
-          })),
+      // Lock this order's row. A second person recording at the same moment waits here,
+      // so two people can never deliver the same boxes twice.
+      const locked = await tx.order.updateMany({
+        where: { id: orderId, factoryId: user.factoryId, status: order.status },
+        data: { status: order.status },
+      });
+      if (locked.count === 0) return { error: CHANGED_MESSAGE };
+
+      const already = await tx.deliveryItem.findMany({
+        where: { delivery: { orderId, voidedAt: null } },
+        select: { orderItemId: true, quantity: true },
+      });
+      const deliveredMap = new Map<string, number>();
+      for (const row of already) {
+        deliveredMap.set(row.orderItemId, (deliveredMap.get(row.orderItemId) ?? 0) + row.quantity);
+      }
+
+      const entries: { orderItemId: string; quantity: number }[] = [];
+      for (const item of order.items) {
+        const raw = String(formData.get(`qty_${item.id}`) ?? "").trim();
+        if (raw === "") continue;
+        if (!/^\d{1,9}$/.test(raw)) return { error: "Quantities must be whole numbers." };
+
+        const quantity = Number(raw);
+        if (quantity === 0) continue;
+
+        const remaining = item.quantity - (deliveredMap.get(item.id) ?? 0);
+        if (quantity > remaining) {
+          const label = item.sizeLabel ? `${item.boxType} (${item.sizeLabel})` : item.boxType;
+          return {
+            error: `${label}: you can deliver at most ${remaining.toLocaleString("en-US")} more boxes.`,
+          };
+        }
+        entries.push({ orderItemId: item.id, quantity });
+      }
+
+      if (entries.length === 0) {
+        return { error: "Enter a quantity for at least one box type." };
+      }
+
+      const factory = await tx.factory.update({
+        where: { id: user.factoryId },
+        data: { nextChallanNumber: { increment: 1 } },
+        select: { nextChallanNumber: true },
+      });
+
+      const delivery = await tx.delivery.create({
+        data: {
+          factoryId: user.factoryId,
+          orderId,
+          deliveryDate: toDateOnly(deliveryDate),
+          notes: notes || null,
+          challanNumber: factory.nextChallanNumber - 1,
+          driverId: driverId || null,
+          vehicleNumber: vehicleNumber || null,
+          freight: freight ? Number(freight).toFixed(2) : null,
+          createdById: user.id,
+          items: {
+            create: entries.map((e) => ({
+              factoryId: user.factoryId,
+              orderItemId: e.orderItemId,
+              quantity: e.quantity,
+            })),
+          },
         },
-      },
-    });
+        select: { id: true },
+      });
 
-    const allDone = order.items.every((item) => {
-      const now =
-        (deliveredMap.get(item.id) ?? 0) +
-        (entries.find((e) => e.orderItemId === item.id)?.quantity ?? 0);
-      return now >= item.quantity;
-    });
-    const newStatus = allDone ? "DELIVERED" : "PARTIALLY_DELIVERED";
-    const totalBoxes = entries.reduce((sum, e) => sum + e.quantity, 0);
+      const allDone = order.items.every((item) => {
+        const now =
+          (deliveredMap.get(item.id) ?? 0) +
+          (entries.find((e) => e.orderItemId === item.id)?.quantity ?? 0);
+        return now >= item.quantity;
+      });
+      const newStatus = allDone ? "DELIVERED" : "PARTIALLY_DELIVERED";
+      const totalBoxes = entries.reduce((sum, e) => sum + e.quantity, 0);
 
-    await tx.order.updateMany({
-      where: { id: orderId, factoryId: user.factoryId },
-      data: { status: newStatus },
-    });
-    await tx.productionRecord.create({
-      data: {
-        factoryId: user.factoryId,
-        orderId,
-        fromStatus: order.status,
-        toStatus: newStatus,
-        note: `Delivery recorded: ${totalBoxes.toLocaleString("en-US")} boxes`,
-        changedById: user.id,
-      },
-    });
+      await tx.order.updateMany({
+        where: { id: orderId, factoryId: user.factoryId },
+        data: { status: newStatus },
+      });
+      await tx.productionRecord.create({
+        data: {
+          factoryId: user.factoryId,
+          orderId,
+          fromStatus: order.status,
+          toStatus: newStatus,
+          note: `Delivery recorded: ${totalBoxes.toLocaleString("en-US")} boxes`,
+          changedById: user.id,
+        },
+      });
 
-    return { ok: true };
-  });
+      // The driver's freight becomes a bill in the driver's khata.
+      await syncFreightBill(tx, user.factoryId, delivery.id, user.id);
+
+      return { ok: true, deliveryId: delivery.id };
+    }
+  );
 
   refresh(orderId);
-  if (result.error) return result;
-  redirect(`/orders/${orderId}`);
+  if (result.error || !result.deliveryId) return { error: result.error ?? "Could not save." };
+  redirect(`/challans/${result.deliveryId}`);
 }
 
 export async function voidDelivery(
@@ -229,6 +271,9 @@ export async function voidDelivery(
         },
       });
 
+      // A voided delivery has no freight bill.
+      await syncFreightBill(tx, user.factoryId, delivery.id, user.id);
+
       return { ok: true, orderId: delivery.orderId };
     }
   );
@@ -237,4 +282,3 @@ export async function voidDelivery(
   if (result.error) return { error: result.error };
   return { ok: true };
 }
-

@@ -70,42 +70,44 @@ enum SupplierType {
   ROLL
   PAPER
   MANUFACTURER
+  DRIVER
   OTHER
 
   @@map("supplier_type")
 }
 
 model Factory {
-  id                    String                 @id @default(uuid()) @db.Uuid
-  name                  String
-  currency              String                 @default("PKR")
-  address               String?
-  phone                 String?
-  allowNegativeStock    Boolean                @default(false) @map("allow_negative_stock")
-  nextOrderNumber       Int                    @default(1) @map("next_order_number")
-  nextQuotationNumber   Int                    @default(1) @map("next_quotation_number")
-  nextRollNumber        Int                    @default(1) @map("next_roll_number")
-  createdAt             DateTime               @default(now()) @map("created_at")
-  users                 User[]
-  customers             Customer[]
-  orders                Order[]
-  orderItems            OrderItem[]
-  orderCostLines        OrderCostLine[]
-  quotations            Quotation[]
-  quotationItems        QuotationItem[]
-  quotationCostLines    QuotationCostLine[]
-  productionRecords     ProductionRecord[]
-  deliveries            Delivery[]
-  deliveryItems         DeliveryItem[]
-  inventoryItems        InventoryItem[]
+  id                   String                 @id @default(uuid()) @db.Uuid
+  name                 String
+  currency             String                 @default("PKR")
+  address              String?
+  phone                String?
+  allowNegativeStock   Boolean                @default(false) @map("allow_negative_stock")
+  nextOrderNumber      Int                    @default(1) @map("next_order_number")
+  nextQuotationNumber  Int                    @default(1) @map("next_quotation_number")
+  nextRollNumber       Int                    @default(1) @map("next_roll_number")
+  nextChallanNumber    Int                    @default(1) @map("next_challan_number")
+  createdAt            DateTime               @default(now()) @map("created_at")
+  users                User[]
+  customers            Customer[]
+  orders               Order[]
+  orderItems           OrderItem[]
+  orderCostLines       OrderCostLine[]
+  quotations           Quotation[]
+  quotationItems       QuotationItem[]
+  quotationCostLines   QuotationCostLine[]
+  productionRecords    ProductionRecord[]
+  deliveries           Delivery[]
+  deliveryItems        DeliveryItem[]
+  inventoryItems       InventoryItem[]
   inventoryTransactions InventoryTransaction[]
-  payments              Payment[]
-  expenseCategories     ExpenseCategory[]
-  expenses              Expense[]
-  suppliers             Supplier[]
-  supplierPayments      SupplierPayment[]
-  rolls                 Roll[]
-  rollUsages            RollUsage[]
+  payments             Payment[]
+  expenseCategories    ExpenseCategory[]
+  expenses             Expense[]
+  suppliers            Supplier[]
+  supplierPayments     SupplierPayment[]
+  rolls                Roll[]
+  rollUsages           RollUsage[]
 
   @@map("factories")
 }
@@ -159,32 +161,32 @@ model Customer {
 }
 
 model Order {
-  id                    String                 @id @default(uuid()) @db.Uuid
-  factoryId             String                 @map("factory_id") @db.Uuid
-  orderNumber           Int                    @map("order_number")
-  customerId            String                 @map("customer_id") @db.Uuid
-  orderDate             DateTime               @map("order_date") @db.Date
-  deliveryDate          DateTime               @map("delivery_date") @db.Date
-  status                OrderStatus            @default(PENDING)
-  priority              OrderPriority          @default(NORMAL)
-  manufacturerId        String?                @map("manufacturer_id") @db.Uuid
-  manufacturerRate      Decimal?               @map("manufacturer_rate") @db.Decimal(12, 2)
-  notes                 String?
-  createdById           String                 @map("created_by_id") @db.Uuid
-  createdAt             DateTime               @default(now()) @map("created_at")
-  updatedAt             DateTime               @updatedAt @map("updated_at")
-  factory               Factory                @relation(fields: [factoryId], references: [id])
-  customer              Customer               @relation(fields: [customerId], references: [id])
-  createdBy             User                   @relation(fields: [createdById], references: [id])
-  items                 OrderItem[]
-  costLines             OrderCostLine[]
-  quotation             Quotation?
-  manufacturer          Supplier?              @relation(fields: [manufacturerId], references: [id])
-  manufacturingBills    Expense[]
-  records               ProductionRecord[]
-  deliveries            Delivery[]
+  id                  String                 @id @default(uuid()) @db.Uuid
+  factoryId           String                 @map("factory_id") @db.Uuid
+  orderNumber         Int                    @map("order_number")
+  customerId          String                 @map("customer_id") @db.Uuid
+  orderDate           DateTime               @map("order_date") @db.Date
+  deliveryDate        DateTime               @map("delivery_date") @db.Date
+  status              OrderStatus            @default(PENDING)
+  priority            OrderPriority          @default(NORMAL)
+  manufacturerId      String?                @map("manufacturer_id") @db.Uuid
+  manufacturerRate    Decimal?               @map("manufacturer_rate") @db.Decimal(12, 2)
+  notes               String?
+  createdById         String                 @map("created_by_id") @db.Uuid
+  createdAt           DateTime               @default(now()) @map("created_at")
+  updatedAt           DateTime               @updatedAt @map("updated_at")
+  factory             Factory                @relation(fields: [factoryId], references: [id])
+  customer            Customer               @relation(fields: [customerId], references: [id])
+  createdBy           User                   @relation(fields: [createdById], references: [id])
+  items               OrderItem[]
+  costLines           OrderCostLine[]
+  quotation           Quotation?
+  manufacturer        Supplier?              @relation(fields: [manufacturerId], references: [id])
+  manufacturingBills  Expense[]
+  records             ProductionRecord[]
+  deliveries          Delivery[]
   inventoryTransactions InventoryTransaction[]
-  payments              Payment[]
+  payments            Payment[]
 
   @@unique([factoryId, orderNumber])
   @@index([factoryId, status])
@@ -193,18 +195,18 @@ model Order {
 }
 
 model OrderItem {
-  id            String         @id @default(uuid()) @db.Uuid
-  factoryId     String         @map("factory_id") @db.Uuid
-  orderId       String         @map("order_id") @db.Uuid
-  boxType       String         @map("box_type")
-  sizeLabel     String?        @map("size_label")
-  length        Decimal        @db.Decimal(8, 2)
-  width         Decimal        @db.Decimal(8, 2)
-  height        Decimal?       @db.Decimal(8, 2)
-  quantity      Int
-  rate          Decimal        @db.Decimal(12, 2)
-  factory       Factory        @relation(fields: [factoryId], references: [id])
-  order         Order          @relation(fields: [orderId], references: [id])
+  id         String         @id @default(uuid()) @db.Uuid
+  factoryId  String         @map("factory_id") @db.Uuid
+  orderId    String         @map("order_id") @db.Uuid
+  boxType    String         @map("box_type")
+  sizeLabel  String?        @map("size_label")
+  length     Decimal        @db.Decimal(8, 2)
+  width      Decimal        @db.Decimal(8, 2)
+  height     Decimal?       @db.Decimal(8, 2)
+  quantity   Int
+  rate       Decimal        @db.Decimal(12, 2)
+  factory    Factory        @relation(fields: [factoryId], references: [id])
+  order      Order          @relation(fields: [orderId], references: [id])
   deliveryItems DeliveryItem[]
 
   @@index([orderId])
@@ -212,49 +214,49 @@ model OrderItem {
 }
 
 model OrderCostLine {
-  id              String         @id @default(uuid()) @db.Uuid
-  factoryId       String         @map("factory_id") @db.Uuid
-  orderId         String         @map("order_id") @db.Uuid
-  kind            CostLineKind
-  position        Int            @default(0)
-  name            String
+  id             String         @id @default(uuid()) @db.Uuid
+  factoryId      String         @map("factory_id") @db.Uuid
+  orderId        String         @map("order_id") @db.Uuid
+  kind           CostLineKind
+  position       Int            @default(0)
+  name           String
   inventoryItemId String?        @map("inventory_item_id") @db.Uuid
-  quantity        Decimal        @db.Decimal(14, 2)
-  unit            String?
-  unitCost        Decimal        @map("unit_cost") @db.Decimal(12, 2)
-  createdAt       DateTime       @default(now()) @map("created_at")
-  factory         Factory        @relation(fields: [factoryId], references: [id])
-  order           Order          @relation(fields: [orderId], references: [id])
-  inventoryItem   InventoryItem? @relation(fields: [inventoryItemId], references: [id])
+  quantity       Decimal        @db.Decimal(14, 2)
+  unit           String?
+  unitCost       Decimal        @map("unit_cost") @db.Decimal(12, 2)
+  createdAt      DateTime       @default(now()) @map("created_at")
+  factory        Factory        @relation(fields: [factoryId], references: [id])
+  order          Order          @relation(fields: [orderId], references: [id])
+  inventoryItem  InventoryItem? @relation(fields: [inventoryItemId], references: [id])
 
   @@index([orderId, position])
   @@map("order_cost_lines")
 }
 
 model Quotation {
-  id               String              @id @default(uuid()) @db.Uuid
-  factoryId        String              @map("factory_id") @db.Uuid
-  quoteNumber      Int                 @map("quote_number")
-  customerId       String?             @map("customer_id") @db.Uuid
-  customerName     String?             @map("customer_name")
-  quoteDate        DateTime            @map("quote_date") @db.Date
-  manufacturerId   String?             @map("manufacturer_id") @db.Uuid
+  id              String              @id @default(uuid()) @db.Uuid
+  factoryId       String              @map("factory_id") @db.Uuid
+  quoteNumber     Int                 @map("quote_number")
+  customerId      String?             @map("customer_id") @db.Uuid
+  customerName    String?             @map("customer_name")
+  quoteDate       DateTime            @map("quote_date") @db.Date
+  manufacturerId  String?             @map("manufacturer_id") @db.Uuid
   manufacturerRate Decimal?            @map("manufacturer_rate") @db.Decimal(12, 2)
-  status           QuotationStatus     @default(OPEN)
-  notes            String?
+  status          QuotationStatus     @default(OPEN)
+  notes           String?
   confirmedOrderId String?             @unique @map("confirmed_order_id") @db.Uuid
-  discardedAt      DateTime?           @map("discarded_at")
-  discardReason    String?             @map("discard_reason")
-  createdById      String              @map("created_by_id") @db.Uuid
-  createdAt        DateTime            @default(now()) @map("created_at")
-  updatedAt        DateTime            @updatedAt @map("updated_at")
-  factory          Factory             @relation(fields: [factoryId], references: [id])
-  customer         Customer?           @relation(fields: [customerId], references: [id])
-  createdBy        User                @relation(fields: [createdById], references: [id])
-  confirmedOrder   Order?              @relation(fields: [confirmedOrderId], references: [id])
+  discardedAt     DateTime?           @map("discarded_at")
+  discardReason   String?             @map("discard_reason")
+  createdById     String              @map("created_by_id") @db.Uuid
+  createdAt       DateTime            @default(now()) @map("created_at")
+  updatedAt       DateTime            @updatedAt @map("updated_at")
+  factory         Factory             @relation(fields: [factoryId], references: [id])
+  customer        Customer?           @relation(fields: [customerId], references: [id])
+  createdBy       User                @relation(fields: [createdById], references: [id])
+  confirmedOrder  Order?              @relation(fields: [confirmedOrderId], references: [id])
     manufacturer     Supplier?           @relation(fields: [manufacturerId], references: [id])
-  items            QuotationItem[]
-  costLines        QuotationCostLine[]
+  items           QuotationItem[]
+  costLines       QuotationCostLine[]
 
   @@unique([factoryId, quoteNumber])
   @@index([factoryId, status])
@@ -263,38 +265,38 @@ model Quotation {
 }
 
 model QuotationItem {
-  id          String    @id @default(uuid()) @db.Uuid
-  factoryId   String    @map("factory_id") @db.Uuid
+  id         String    @id @default(uuid()) @db.Uuid
+  factoryId  String    @map("factory_id") @db.Uuid
   quotationId String    @map("quotation_id") @db.Uuid
-  boxType     String    @map("box_type")
-  sizeLabel   String?   @map("size_label")
-  length      Decimal   @db.Decimal(8, 2)
-  width       Decimal   @db.Decimal(8, 2)
-  height      Decimal?  @db.Decimal(8, 2)
-  quantity    Int
-  rate        Decimal   @db.Decimal(12, 2)
-  factory     Factory   @relation(fields: [factoryId], references: [id])
-  quotation   Quotation @relation(fields: [quotationId], references: [id])
+  boxType    String    @map("box_type")
+  sizeLabel  String?   @map("size_label")
+  length     Decimal   @db.Decimal(8, 2)
+  width      Decimal   @db.Decimal(8, 2)
+  height     Decimal?  @db.Decimal(8, 2)
+  quantity   Int
+  rate       Decimal   @db.Decimal(12, 2)
+  factory    Factory   @relation(fields: [factoryId], references: [id])
+  quotation  Quotation @relation(fields: [quotationId], references: [id])
 
   @@index([quotationId])
   @@map("quotation_items")
 }
 
 model QuotationCostLine {
-  id              String         @id @default(uuid()) @db.Uuid
-  factoryId       String         @map("factory_id") @db.Uuid
-  quotationId     String         @map("quotation_id") @db.Uuid
-  kind            CostLineKind
-  position        Int            @default(0)
-  name            String
+  id             String         @id @default(uuid()) @db.Uuid
+  factoryId      String         @map("factory_id") @db.Uuid
+  quotationId    String         @map("quotation_id") @db.Uuid
+  kind           CostLineKind
+  position       Int            @default(0)
+  name           String
   inventoryItemId String?        @map("inventory_item_id") @db.Uuid
-  quantity        Decimal        @db.Decimal(14, 2)
-  unit            String?
-  unitCost        Decimal        @map("unit_cost") @db.Decimal(12, 2)
-  createdAt       DateTime       @default(now()) @map("created_at")
-  factory         Factory        @relation(fields: [factoryId], references: [id])
-  quotation       Quotation      @relation(fields: [quotationId], references: [id])
-  inventoryItem   InventoryItem? @relation(fields: [inventoryItemId], references: [id])
+  quantity       Decimal        @db.Decimal(14, 2)
+  unit           String?
+  unitCost       Decimal        @map("unit_cost") @db.Decimal(12, 2)
+  createdAt      DateTime       @default(now()) @map("created_at")
+  factory        Factory        @relation(fields: [factoryId], references: [id])
+  quotation      Quotation      @relation(fields: [quotationId], references: [id])
+  inventoryItem  InventoryItem? @relation(fields: [inventoryItemId], references: [id])
 
   @@index([quotationId, position])
   @@map("quotation_cost_lines")
@@ -318,23 +320,31 @@ model ProductionRecord {
 }
 
 model Delivery {
-  id           String         @id @default(uuid()) @db.Uuid
-  factoryId    String         @map("factory_id") @db.Uuid
-  orderId      String         @map("order_id") @db.Uuid
+  id            String         @id @default(uuid()) @db.Uuid
+  factoryId     String         @map("factory_id") @db.Uuid
+  orderId       String         @map("order_id") @db.Uuid
   deliveryDate DateTime       @map("delivery_date") @db.Date
-  notes        String?
-  createdById  String         @map("created_by_id") @db.Uuid
-  createdAt    DateTime       @default(now()) @map("created_at")
-  voidedAt     DateTime?      @map("voided_at")
-  voidedById   String?        @map("voided_by_id") @db.Uuid
-  voidReason   String?        @map("void_reason")
-  factory      Factory        @relation(fields: [factoryId], references: [id])
-  order        Order          @relation(fields: [orderId], references: [id])
-  createdBy    User           @relation("DeliveryCreatedBy", fields: [createdById], references: [id])
-  voidedBy     User?          @relation("DeliveryVoidedBy", fields: [voidedById], references: [id])
-  items        DeliveryItem[]
+  notes         String?
+  createdById   String         @map("created_by_id") @db.Uuid
+  createdAt     DateTime       @default(now()) @map("created_at")
+  voidedAt      DateTime?      @map("voided_at")
+  voidedById    String?        @map("voided_by_id") @db.Uuid
+  voidReason    String?        @map("void_reason")
+  factory       Factory        @relation(fields: [factoryId], references: [id])
+  order         Order          @relation(fields: [orderId], references: [id])
+  createdBy     User           @relation("DeliveryCreatedBy", fields: [createdById], references: [id])
+  voidedBy      User?          @relation("DeliveryVoidedBy", fields: [voidedById], references: [id])
+  challanNumber Int?            @map("challan_number")
+  driverId      String?         @map("driver_id") @db.Uuid
+  vehicleNumber String?         @map("vehicle_number")
+  freight       Decimal?        @db.Decimal(12, 2)
+  driver        Supplier?       @relation("DeliveryDriver", fields: [driverId], references: [id])
+  freightBills  Expense[]
+  items         DeliveryItem[]
 
   @@index([orderId])
+  @@unique([factoryId, challanNumber])
+  @@index([driverId])
   @@map("deliveries")
 }
 
@@ -354,81 +364,80 @@ model DeliveryItem {
 }
 
 model InventoryItem {
-  id                 String                 @id @default(uuid()) @db.Uuid
-  factoryId          String                 @map("factory_id") @db.Uuid
-  name               String
-  category           String
-  unit               String
-  minStock           Decimal                @default(0) @map("min_stock") @db.Decimal(14, 2)
-  notes              String?
-  archivedAt         DateTime?              @map("archived_at")
-  createdAt          DateTime               @default(now()) @map("created_at")
-  updatedAt          DateTime               @updatedAt @map("updated_at")
-  factory            Factory                @relation(fields: [factoryId], references: [id])
-  transactions       InventoryTransaction[]
-  costLines          OrderCostLine[]
+  id            String                 @id @default(uuid()) @db.Uuid
+  factoryId     String                 @map("factory_id") @db.Uuid
+  name          String
+  category      String
+  unit          String
+  minStock      Decimal                @default(0) @map("min_stock") @db.Decimal(14, 2)
+  notes         String?
+  archivedAt    DateTime?              @map("archived_at")
+  createdAt     DateTime               @default(now()) @map("created_at")
+  updatedAt     DateTime               @updatedAt @map("updated_at")
+  factory       Factory                @relation(fields: [factoryId], references: [id])
+  transactions  InventoryTransaction[]
+  costLines     OrderCostLine[]
   quotationCostLines QuotationCostLine[]
-  
 
   @@unique([factoryId, name])
   @@index([factoryId, category])
-  rolls              Roll[]
+  rolls         Roll[]
   @@map("inventory_items")
 }
 
 model InventoryTransaction {
-  id             String          @id @default(uuid()) @db.Uuid
-  factoryId      String          @map("factory_id") @db.Uuid
-  itemId         String          @map("item_id") @db.Uuid
-  type           InventoryTxType
+  id            String          @id @default(uuid()) @db.Uuid
+  factoryId     String          @map("factory_id") @db.Uuid
+  itemId        String          @map("item_id") @db.Uuid
+  type          InventoryTxType
   quantityChange Decimal         @map("quantity_change") @db.Decimal(14, 2)
-  txDate         DateTime        @map("tx_date") @db.Date
-  orderId        String?         @map("order_id") @db.Uuid
-  supplierId     String?         @map("supplier_id") @db.Uuid
-  supplierName   String?         @map("supplier_name")
-  unitCost       Decimal?        @map("unit_cost") @db.Decimal(12, 2)
-  note           String?
-  createdById    String          @map("created_by_id") @db.Uuid
-  createdAt      DateTime        @default(now()) @map("created_at")
-  voidedAt       DateTime?       @map("voided_at")
-  voidedById     String?         @map("voided_by_id") @db.Uuid
-  voidReason     String?         @map("void_reason")
-  factory        Factory         @relation(fields: [factoryId], references: [id])
-  item           InventoryItem   @relation(fields: [itemId], references: [id])
-  order          Order?          @relation(fields: [orderId], references: [id])
-  supplier       Supplier?       @relation(fields: [supplierId], references: [id])
-  createdBy      User            @relation("InventoryCreatedBy", fields: [createdById], references: [id])
-  voidedBy       User?           @relation("InventoryVoidedBy", fields: [voidedById], references: [id])
-    
+  txDate        DateTime        @map("tx_date") @db.Date
+  orderId       String?         @map("order_id") @db.Uuid
+  supplierId    String?         @map("supplier_id") @db.Uuid
+  supplierName  String?         @map("supplier_name")
+  unitCost      Decimal?        @map("unit_cost") @db.Decimal(12, 2)
+  note          String?
+  createdById   String          @map("created_by_id") @db.Uuid
+  createdAt     DateTime        @default(now()) @map("created_at")
+  voidedAt      DateTime?       @map("voided_at")
+  voidedById    String?         @map("voided_by_id") @db.Uuid
+  voidReason    String?         @map("void_reason")
+  factory       Factory         @relation(fields: [factoryId], references: [id])
+  item          InventoryItem   @relation(fields: [itemId], references: [id])
+  order         Order?          @relation(fields: [orderId], references: [id])
+  supplier      Supplier?       @relation(fields: [supplierId], references: [id])
+  createdBy     User            @relation("InventoryCreatedBy", fields: [createdById], references: [id])
+  voidedBy      User?           @relation("InventoryVoidedBy", fields: [voidedById], references: [id])
+
   @@index([itemId, createdAt])
   @@index([factoryId, txDate])
   @@index([supplierId])
-  roll           Roll?
-  rollUsage      RollUsage?
+  roll          Roll?
+  rollUsage     RollUsage?
   @@map("inventory_transactions")
 }
 
 model Payment {
-  id            String        @id @default(uuid()) @db.Uuid
-  factoryId     String        @map("factory_id") @db.Uuid
-  customerId    String        @map("customer_id") @db.Uuid
-  orderId       String?       @map("order_id") @db.Uuid
-  amount        Decimal       @db.Decimal(14, 2)
-  paymentDate   DateTime      @map("payment_date") @db.Date
-  method        PaymentMethod
-  referenceNo   String?       @map("reference_no")
-  notes         String?
+  id           String        @id @default(uuid()) @db.Uuid
+  factoryId    String        @map("factory_id") @db.Uuid
+  customerId   String        @map("customer_id") @db.Uuid
+  orderId      String?       @map("order_id") @db.Uuid
+  amount       Decimal       @db.Decimal(14, 2)
+  paymentDate  DateTime      @map("payment_date") @db.Date
+  method       PaymentMethod
+  referenceNo  String?       @map("reference_no")
+  notes        String?
   submissionKey String?       @unique @map("submission_key") @db.Uuid
-  createdById   String        @map("created_by_id") @db.Uuid
-  createdAt     DateTime      @default(now()) @map("created_at")
-  voidedAt      DateTime?     @map("voided_at")
-  voidedById    String?       @map("voided_by_id") @db.Uuid
-  voidReason    String?       @map("void_reason")
-  factory       Factory       @relation(fields: [factoryId], references: [id])
-  customer      Customer      @relation(fields: [customerId], references: [id])
-  order         Order?        @relation(fields: [orderId], references: [id])
-  createdBy     User          @relation("PaymentCreatedBy", fields: [createdById], references: [id])
-  voidedBy      User?         @relation("PaymentVoidedBy", fields: [voidedById], references: [id])
+  createdById  String        @map("created_by_id") @db.Uuid
+  createdAt    DateTime      @default(now()) @map("created_at")
+  voidedAt     DateTime?     @map("voided_at")
+  voidedById   String?       @map("voided_by_id") @db.Uuid
+  voidReason   String?       @map("void_reason")
+  factory      Factory       @relation(fields: [factoryId], references: [id])
+  customer     Customer      @relation(fields: [customerId], references: [id])
+  order        Order?        @relation(fields: [orderId], references: [id])
+  createdBy    User          @relation("PaymentCreatedBy", fields: [createdById], references: [id])
+  voidedBy     User?         @relation("PaymentVoidedBy", fields: [voidedById], references: [id])
 
   @@index([factoryId, paymentDate])
   @@index([customerId])
@@ -450,104 +459,106 @@ model ExpenseCategory {
 }
 
 model Expense {
-  id            String          @id @default(uuid()) @db.Uuid
-  factoryId     String          @map("factory_id") @db.Uuid
-  categoryId    String          @map("category_id") @db.Uuid
-  amount        Decimal         @db.Decimal(14, 2)
-  expenseDate   DateTime        @map("expense_date") @db.Date
-  description   String
-  method        PaymentMethod
-  notes         String?
-  supplierId    String?         @map("supplier_id") @db.Uuid
-  onAccount     Boolean         @default(false) @map("on_account")
-  orderId       String?         @map("order_id") @db.Uuid 
+  id           String          @id @default(uuid()) @db.Uuid
+  factoryId    String          @map("factory_id") @db.Uuid
+  categoryId   String          @map("category_id") @db.Uuid
+  amount       Decimal         @db.Decimal(14, 2)
+  expenseDate  DateTime        @map("expense_date") @db.Date
+  description  String
+  method       PaymentMethod
+  notes        String?
+  supplierId   String?         @map("supplier_id") @db.Uuid
+  onAccount    Boolean         @default(false) @map("on_account")
+  deliveryId   String?         @map("delivery_id") @db.Uuid
+  orderId      String?         @map("order_id") @db.Uuid
   submissionKey String?         @unique @map("submission_key") @db.Uuid
-  createdById   String          @map("created_by_id") @db.Uuid
-  createdAt     DateTime        @default(now()) @map("created_at")
-  voidedAt      DateTime?       @map("voided_at")
-  voidedById    String?         @map("voided_by_id") @db.Uuid
-  voidReason    String?         @map("void_reason")
-  factory       Factory         @relation(fields: [factoryId], references: [id])
-  category      ExpenseCategory @relation(fields: [categoryId], references: [id])
-  supplier      Supplier?       @relation(fields: [supplierId], references: [id])
-  createdBy     User            @relation("ExpenseCreatedBy", fields: [createdById], references: [id])
-  order         Order?          @relation(fields: [orderId], references: [id]) 
-  voidedBy      User?           @relation("ExpenseVoidedBy", fields: [voidedById], references: [id])
+  createdById  String          @map("created_by_id") @db.Uuid
+  createdAt    DateTime        @default(now()) @map("created_at")
+  voidedAt     DateTime?       @map("voided_at")
+  voidedById   String?         @map("voided_by_id") @db.Uuid
+  voidReason   String?         @map("void_reason")
+  factory      Factory         @relation(fields: [factoryId], references: [id])
+  category     ExpenseCategory @relation(fields: [categoryId], references: [id])
+  supplier     Supplier?       @relation(fields: [supplierId], references: [id])
+  createdBy    User            @relation("ExpenseCreatedBy", fields: [createdById], references: [id])
+  delivery     Delivery?       @relation(fields: [deliveryId], references: [id])
+  order        Order?          @relation(fields: [orderId], references: [id])
+  voidedBy     User?           @relation("ExpenseVoidedBy", fields: [voidedById], references: [id])
 
   @@index([factoryId, expenseDate])
   @@index([categoryId])
   @@index([supplierId])
   @@index([orderId])
+  @@index([deliveryId])
   @@map("expenses")
 }
 
 model Supplier {
-  id           String                 @id @default(uuid()) @db.Uuid
-  factoryId    String                 @map("factory_id") @db.Uuid
-  name         String
-  type         SupplierType           @default(OTHER)
-  phone        String?
-  whatsapp     String?
-  address      String?
-  notes        String?
-  archivedAt   DateTime?              @map("archived_at")
-  createdAt    DateTime               @default(now()) @map("created_at")
-  updatedAt    DateTime               @updatedAt @map("updated_at")
-  factory      Factory                @relation(fields: [factoryId], references: [id])
-  payments     SupplierPayment[]
-  purchases    InventoryTransaction[]
+  id          String                 @id @default(uuid()) @db.Uuid
+  factoryId   String                 @map("factory_id") @db.Uuid
+  name        String
+  type        SupplierType           @default(OTHER)
+  phone       String?
+  whatsapp    String?
+  address     String?
+  notes       String?
+  archivedAt  DateTime?              @map("archived_at")
+  createdAt   DateTime               @default(now()) @map("created_at")
+  updatedAt   DateTime               @updatedAt @map("updated_at")
+  factory     Factory                @relation(fields: [factoryId], references: [id])
+  payments    SupplierPayment[]
+  purchases   InventoryTransaction[]
   manufacturedOrders Order[]
   manufacturedQuotations Quotation[]
-  expenses     Expense[]
+  deliveries Delivery[] @relation("DeliveryDriver")
+  expenses    Expense[]
 
   @@unique([factoryId, name])
   @@index([factoryId, type])
   @@map("suppliers")
 }
 
-
 model SupplierPayment {
-  id            String        @id @default(uuid()) @db.Uuid
-  factoryId     String        @map("factory_id") @db.Uuid
-  supplierId    String        @map("supplier_id") @db.Uuid
-  amount        Decimal       @db.Decimal(14, 2)
-  paymentDate   DateTime      @map("payment_date") @db.Date
-  method        PaymentMethod
-  referenceNo   String?       @map("reference_no")
-  notes         String?
+  id           String        @id @default(uuid()) @db.Uuid
+  factoryId    String        @map("factory_id") @db.Uuid
+  supplierId   String        @map("supplier_id") @db.Uuid
+  amount       Decimal       @db.Decimal(14, 2)
+  paymentDate  DateTime      @map("payment_date") @db.Date
+  method       PaymentMethod
+  referenceNo  String?       @map("reference_no")
+  notes        String?
   submissionKey String?       @unique @map("submission_key") @db.Uuid
-  createdById   String        @map("created_by_id") @db.Uuid
-  createdAt     DateTime      @default(now()) @map("created_at")
-  voidedAt      DateTime?     @map("voided_at")
-  voidedById    String?       @map("voided_by_id") @db.Uuid
-  voidReason    String?       @map("void_reason")
-  factory       Factory       @relation(fields: [factoryId], references: [id])
-  supplier      Supplier      @relation(fields: [supplierId], references: [id])
-  createdBy     User          @relation("SupplierPaymentCreatedBy", fields: [createdById], references: [id])
-  voidedBy      User?         @relation("SupplierPaymentVoidedBy", fields: [voidedById], references: [id])
+  createdById  String        @map("created_by_id") @db.Uuid
+  createdAt    DateTime      @default(now()) @map("created_at")
+  voidedAt     DateTime?     @map("voided_at")
+  voidedById   String?       @map("voided_by_id") @db.Uuid
+  voidReason   String?       @map("void_reason")
+  factory      Factory       @relation(fields: [factoryId], references: [id])
+  supplier     Supplier      @relation(fields: [supplierId], references: [id])
+  createdBy    User          @relation("SupplierPaymentCreatedBy", fields: [createdById], references: [id])
+  voidedBy     User?         @relation("SupplierPaymentVoidedBy", fields: [voidedById], references: [id])
 
   @@index([factoryId, paymentDate])
   @@index([supplierId])
   @@map("supplier_payments")
 }
 
-
 model Roll {
-  id            String               @id @default(uuid()) @db.Uuid
-  factoryId     String               @map("factory_id") @db.Uuid
-  rollNumber    Int                  @map("roll_number")
-  itemId        String               @map("item_id") @db.Uuid
-  stockInId     String               @unique @map("stock_in_id") @db.Uuid
-  millName      String?              @map("mill_name")
-  millRollNo    String?              @map("mill_roll_no")
-  quality       String?
-  widthInches   Decimal              @map("width_inches") @db.Decimal(8, 2)
+  id           String               @id @default(uuid()) @db.Uuid
+  factoryId    String               @map("factory_id") @db.Uuid
+  rollNumber   Int                  @map("roll_number")
+  itemId       String               @map("item_id") @db.Uuid
+  stockInId    String               @unique @map("stock_in_id") @db.Uuid
+  millName     String?              @map("mill_name")
+  millRollNo   String?              @map("mill_roll_no")
+  quality      String?
+  widthInches  Decimal              @map("width_inches") @db.Decimal(8, 2)
   submissionKey String?              @unique @map("submission_key") @db.Uuid
-  createdAt     DateTime             @default(now()) @map("created_at")
-  factory       Factory              @relation(fields: [factoryId], references: [id])
-  item          InventoryItem        @relation(fields: [itemId], references: [id])
-  stockIn       InventoryTransaction @relation(fields: [stockInId], references: [id])
-  usages        RollUsage[]
+  createdAt    DateTime             @default(now()) @map("created_at")
+  factory      Factory              @relation(fields: [factoryId], references: [id])
+  item         InventoryItem        @relation(fields: [itemId], references: [id])
+  stockIn      InventoryTransaction @relation(fields: [stockInId], references: [id])
+  usages       RollUsage[]
 
   @@unique([factoryId, rollNumber])
   @@index([itemId])
@@ -555,18 +566,17 @@ model Roll {
 }
 
 model RollUsage {
-  id            String               @id @default(uuid()) @db.Uuid
-  factoryId     String               @map("factory_id") @db.Uuid
-  rollId        String               @map("roll_id") @db.Uuid
+  id           String               @id @default(uuid()) @db.Uuid
+  factoryId    String               @map("factory_id") @db.Uuid
+  rollId       String               @map("roll_id") @db.Uuid
   transactionId String               @unique @map("transaction_id") @db.Uuid
   submissionKey String?              @unique @map("submission_key") @db.Uuid
-  createdAt     DateTime             @default(now()) @map("created_at")
-  factory       Factory              @relation(fields: [factoryId], references: [id])
-  roll          Roll                 @relation(fields: [rollId], references: [id])
-  transaction   InventoryTransaction @relation(fields: [transactionId], references: [id])
+  createdAt    DateTime             @default(now()) @map("created_at")
+  factory      Factory              @relation(fields: [factoryId], references: [id])
+  roll         Roll                 @relation(fields: [rollId], references: [id])
+  transaction  InventoryTransaction @relation(fields: [transactionId], references: [id])
 
   @@index([rollId])
   @@map("roll_usages")
 }
-
 

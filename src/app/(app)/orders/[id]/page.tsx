@@ -337,6 +337,13 @@ async function OrderDetail({ params }: { params: Promise<{ id: string }> }) {
                     {d.notes && <p className="text-sm">Notes: {d.notes}</p>}
                   </div>
                   <p className="text-sm text-gray-500">Recorded by {d.createdBy.fullName}</p>
+                    {d.challanNumber && (
+                    <p className="text-sm">
+                      <Link href={`/challans/${d.id}`} className="underline">
+                        Challan CH-{String(d.challanNumber).padStart(4, "0")}
+                      </Link>
+                    </p>
+                  )}
                   {voided ? (
                     <p className="text-sm font-medium text-red-700">
                       Voided by {d.voidedBy?.fullName ?? "Owner"}
@@ -405,4 +412,5 @@ export default function OrderDetailPage({ params }: { params: Promise<{ id: stri
     </Suspense>
   );
 }
+
 

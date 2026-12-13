@@ -72,6 +72,13 @@ async function DeliverContent({ params }: { params: Promise<{ id: string }> }) {
     };
   });
 
+  const drivers = await prisma.supplier.findMany({
+    where: { factoryId: user.factoryId, type: "DRIVER", archivedAt: null },
+    orderBy: { name: "asc" },
+    select: { id: true, name: true },
+    take: 300,
+  });
+
   const today = todayInKarachi();
 
   return (
@@ -84,6 +91,7 @@ async function DeliverContent({ params }: { params: Promise<{ id: string }> }) {
         <DeliveryForm
           action={recordDelivery.bind(null, order.id)}
           rows={rows}
+          drivers={drivers}
           defaultDate={today}
           minDate={dateKey(order.orderDate)}
           maxDate={today}
@@ -107,4 +115,3 @@ export default function DeliverPage({ params }: { params: Promise<{ id: string }
     </div>
   );
 }
-
