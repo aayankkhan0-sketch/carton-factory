@@ -87,6 +87,8 @@ model Factory {
   nextQuotationNumber  Int                    @default(1) @map("next_quotation_number")
   nextRollNumber       Int                    @default(1) @map("next_roll_number")
   nextChallanNumber    Int                    @default(1) @map("next_challan_number")
+  cashOpeningBalance    Decimal?               @map("cash_opening_balance") @db.Decimal(14, 2)
+  cashOpeningDate       DateTime?              @map("cash_opening_date") @db.Date
   createdAt            DateTime               @default(now()) @map("created_at")
   users                User[]
   customers            Customer[]
@@ -579,4 +581,6 @@ model RollUsage {
   @@index([rollId])
   @@map("roll_usages")
 }
+
+
 

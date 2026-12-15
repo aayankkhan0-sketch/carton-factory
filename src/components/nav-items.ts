@@ -10,6 +10,7 @@ import {
   Truck,
   Wallet,
   Receipt,
+  BookOpen,
   FileText,
   Settings,
   type LucideIcon,
@@ -34,6 +35,7 @@ export const navItems: NavItem[] = [
   { label: "Suppliers", href: "/suppliers", icon: Truck },
   { label: "Payments", href: "/payments", icon: Wallet },
   { label: "Expenses", href: "/expenses", icon: Receipt },
+  { label: "Daily Hisab", href: "/daily", icon: BookOpen },
   { label: "Reports", href: "/reports", icon: FileText },
   { label: "Settings", href: "/settings", icon: Settings },
 ];
