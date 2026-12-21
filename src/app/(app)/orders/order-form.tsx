@@ -10,6 +10,8 @@ import { formatCents, toCents } from "@/lib/money";
 import type { MaterialOption } from "@/lib/costing";
 import type { OrderFieldName, OrderFormState } from "@/validations/order";
 import { CostingEditor } from "./costing-editor";
+import { CuttingFields } from "./cutting-fields";
+import { UnitConverter } from "./unit-converter";
 
 type Customer = { id: string; name: string; companyName: string | null };
 type Manufacturer = { id: string; name: string };
@@ -22,6 +24,9 @@ export type Line = {
   height: string;
   quantity: string;
   rate: string;
+  cuttingLength?: string;
+  cuttingWidth?: string;
+  rollWidth?: string;
 };
 
 export type OrderFormInitial = Partial<Record<OrderFieldName, string>> & {
@@ -51,6 +56,9 @@ const newLine = (): Line => ({
   height: "",
   quantity: "",
   rate: "",
+  cuttingLength: "",
+  cuttingWidth: "",
+  rollWidth: "",
 });
 
 function lineTotal(line: Line): number {
@@ -93,6 +101,12 @@ export function OrderForm({
     );
   }
 
+  function updateLineFields(index: number, changes: Partial<Line>) {
+    setLines((previous) =>
+      previous.map((line, i) => (i === index ? { ...line, ...changes } : line))
+    );
+  }
+
   const grandTotal = lines.reduce((sum, line) => sum + lineTotal(line), 0);
   const totalBoxes = lines.reduce(
     (sum, line) => sum + (/^\d+$/.test(line.quantity) ? Number(line.quantity) : 0),
@@ -102,7 +116,6 @@ export function OrderForm({
 
   const rateCents = /^\d+(\.\d{1,2})?$/.test(manufacturerRate) ? toCents(manufacturerRate) : 0;
   const manufacturingBill = totalBoxes * rateCents;
-
   const manufacturerName = manufacturers.find((m) => m.id === manufacturerId)?.name ?? "";
   const outsourced =
     manufacturerId !== "" && manufacturingBill > 0
@@ -252,6 +265,8 @@ export function OrderForm({
       <div className="space-y-4">
         <h2 className="text-lg font-bold">Boxes in this order</h2>
 
+        <UnitConverter />
+
         {lines.map((line, index) => (
           <div key={index} className="space-y-4 rounded-xl border p-4">
             <div className="flex items-center justify-between">
@@ -323,6 +338,8 @@ export function OrderForm({
               </div>
             </div>
 
+            <CuttingFields line={line} onChange={(changes) => updateLineFields(index, changes)} />
+
             <div className="grid grid-cols-2 gap-3">
               <div className="space-y-2">
                 <Label>Quantity (boxes) *</Label>
@@ -370,7 +387,6 @@ export function OrderForm({
           totalBoxes={totalBoxes}
           errors={state.costingErrors}
           outsourced={outsourced}
-
         />
       )}
 
@@ -411,5 +427,3 @@ export function OrderForm({
     </form>
   );
 }
-
-

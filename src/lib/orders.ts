@@ -1,6 +1,7 @@
 export const BOX_TYPES = [
   "3-Ply Carton",
   "5-Ply Carton",
+  "7-Ply Carton",
   "Gatta / Pasting Box",
   "Die-cut Box",
   "Other",
@@ -57,3 +58,5 @@ export type SimpleState = { error?: string; ok?: boolean };
 export function formatOrderNumber(orderNumber: number): string {
   return "ORD-" + String(orderNumber).padStart(4, "0");
 }
+
+

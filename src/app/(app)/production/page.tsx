@@ -225,6 +225,12 @@ async function QueueContent({ searchParams }: { searchParams: SearchParams }) {
                             {i.width.toString()}
                             {i.height ? ` × ${i.height.toString()}` : ""} in ·{" "}
                             <span className="font-semibold">{i.quantity.toLocaleString("en-US")}</span>
+                            {i.cuttingLength && i.cuttingWidth && (
+                              <span className="block text-gray-500">
+                                Cut {i.cuttingLength.toString()} × {i.cuttingWidth.toString()} in
+                                {i.rollWidth ? ` · Roll ${i.rollWidth.toString()} in` : ""}
+                              </span>
+                            )}
                           </li>
                         ))}
                         {moreItems > 0 && <li className="text-gray-500">+ {moreItems} more</li>}
@@ -300,3 +306,4 @@ export default function ProductionPage({ searchParams }: { searchParams: SearchP
     </div>
   );
 }
+

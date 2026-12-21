@@ -78,43 +78,67 @@ export const orderSchema = z
     }
   });
 
-export const lineSchema = z.object({
-  boxType: z.enum(BOX_TYPES, "Choose a box type"),
-  sizeLabel: z.string().trim().max(100, "Size note is too long"),
-  length: z
-    .string()
-    .trim()
-    .regex(NUMBER, "Length must be a number")
-    .refine((v) => Number(v) > 0 && Number(v) <= 1000, "Length must be between 0 and 1000"),
-  width: z
-    .string()
-    .trim()
-    .regex(NUMBER, "Width must be a number")
-    .refine((v) => Number(v) > 0 && Number(v) <= 1000, "Width must be between 0 and 1000"),
-  height: z
+// A size in inches that may be left empty.
+const optionalSize = (label: string) =>
+  z
     .string()
     .trim()
     .refine(
-      (v) => v === "" || (NUMBER.test(v) && Number(v) <= 1000),
-      "Height must be a number up to 1000, or leave it empty"
-    ),
-  quantity: z
-    .string()
-    .trim()
-    .regex(/^\d+$/, "Quantity must be a whole number")
-    .refine(
-      (v) => Number(v) >= 1 && Number(v) <= 10_000_000,
-      "Quantity must be between 1 and 10,000,000"
-    ),
-  rate: z
-    .string()
-    .trim()
-    .regex(NUMBER, "Rate must be a number")
-    .refine(
-      (v) => Number(v) > 0 && Number(v) <= 1_000_000,
-      "Rate must be above 0 and at most Rs. 1,000,000"
-    ),
-});
+      (v) => v === "" || (NUMBER.test(v) && Number(v) > 0 && Number(v) <= 1000),
+      `${label} must be a number between 0 and 1000, or leave it empty`
+    )
+    .default("");
+
+export const lineSchema = z
+  .object({
+    boxType: z.enum(BOX_TYPES, "Choose a box type"),
+    sizeLabel: z.string().trim().max(100, "Size note is too long"),
+    length: z
+      .string()
+      .trim()
+      .regex(NUMBER, "Length must be a number")
+      .refine((v) => Number(v) > 0 && Number(v) <= 1000, "Length must be between 0 and 1000"),
+    width: z
+      .string()
+      .trim()
+      .regex(NUMBER, "Width must be a number")
+      .refine((v) => Number(v) > 0 && Number(v) <= 1000, "Width must be between 0 and 1000"),
+    height: z
+      .string()
+      .trim()
+      .refine(
+        (v) => v === "" || (NUMBER.test(v) && Number(v) <= 1000),
+        "Height must be a number up to 1000, or leave it empty"
+      ),
+    quantity: z
+      .string()
+      .trim()
+      .regex(/^\d+$/, "Quantity must be a whole number")
+      .refine(
+        (v) => Number(v) >= 1 && Number(v) <= 10_000_000,
+        "Quantity must be between 1 and 10,000,000"
+      ),
+    rate: z
+      .string()
+      .trim()
+      .regex(NUMBER, "Rate must be a number")
+      .refine(
+        (v) => Number(v) > 0 && Number(v) <= 1_000_000,
+        "Rate must be above 0 and at most Rs. 1,000,000"
+      ),
+    cuttingLength: optionalSize("Cutting length"),
+    cuttingWidth: optionalSize("Cutting width"),
+    rollWidth: optionalSize("Roll size"),
+  })
+  .superRefine((d, ctx) => {
+    if ((d.cuttingLength === "") !== (d.cuttingWidth === "")) {
+      ctx.addIssue({
+        code: "custom",
+        message: "Enter both the cutting length and the cutting width, or leave both empty",
+        path: ["cuttingLength"],
+      });
+    }
+  });
 
 export type OrderLine = z.infer<typeof lineSchema>;
 

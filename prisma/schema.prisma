@@ -207,6 +207,9 @@ model OrderItem {
   height     Decimal?       @db.Decimal(8, 2)
   quantity   Int
   rate       Decimal        @db.Decimal(12, 2)
+  cuttingLength Decimal?       @map("cutting_length") @db.Decimal(8, 2)
+  cuttingWidth  Decimal?       @map("cutting_width") @db.Decimal(8, 2)
+  rollWidth     Decimal?       @map("roll_width") @db.Decimal(8, 2)
   factory    Factory        @relation(fields: [factoryId], references: [id])
   order      Order          @relation(fields: [orderId], references: [id])
   deliveryItems DeliveryItem[]
@@ -581,6 +584,8 @@ model RollUsage {
   @@index([rollId])
   @@map("roll_usages")
 }
+
+
 
 
 
