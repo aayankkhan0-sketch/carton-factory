@@ -1,5 +1,6 @@
 import { notFound } from "next/navigation";
 import { navItems } from "@/components/nav-items";
+export const instant = false;
 
 export default async function SectionPage({
   params,
